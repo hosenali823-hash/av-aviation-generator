@@ -421,7 +421,7 @@ async function adminPublishedData(request, env, url) {
       const allowed = [
         "app_name", "font_family", "font_size", "primary_color",
         "secondary_color", "background_color", "surface_color",
-        "text_color", "logo_asset", "icon_asset", "nav_order", "nav_visibility"
+        "text_color", "logo_asset", "icon_asset", "nav_order", "nav_visibility", "show_header_logo", "show_refresh_button", "show_logout_button"
       ];
       const clean = {};
       for (const field of allowed) if (body.data[field] !== undefined) clean[field] = body.data[field];
