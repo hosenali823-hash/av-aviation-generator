@@ -1,0 +1,23 @@
+{
+  "app_name": "Absher",
+  "template": "av_aviation",
+  "logo_locked": false,
+  "icon_locked": false,
+  "texts": {},
+  "logos": {},
+  "dashboard": {
+    "profile": {
+      "name": "",
+      "id": "",
+      "photo": ""
+    },
+    "documents": [],
+    "passport": {},
+    "resident_id": {},
+    "personal_details": {},
+    "sponsor_details": {},
+    "health_insurance": {},
+    "hajj_details": {}
+  },
+  "generated_at": "2026-12-18T10:12:28.936Z"
+}
