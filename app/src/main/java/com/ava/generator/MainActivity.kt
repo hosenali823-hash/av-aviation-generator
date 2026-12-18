@@ -140,6 +140,7 @@ fun GeneratorScreen() {
     var buildKey by remember { mutableStateOf("") }
     var buildStatus by remember { mutableStateOf("") }
     var buildBusy by remember { mutableStateOf(false) }
+    var navOrder by remember { mutableStateOf("Home, Services, Updates, Profile, Settings") }
 
     fun api(path: String, method: String = "GET", body: String? = null, key: String = adminKey): String {
         val conn = URL(API_BASE + path).openConnection() as HttpURLConnection
@@ -215,6 +216,7 @@ fun GeneratorScreen() {
                 fontSize = data.optString("font_size", "14")
                 logoAsset = data.optString("logo_asset", "")
                 iconAsset = data.optString("icon_asset", "")
+                navOrder = data.optJSONArray("nav_order")?.let { a -> (0 until a.length()).map { a.optString(it) }.joinToString(", ") } ?: navOrder
             }
         }
     }
@@ -233,6 +235,7 @@ fun GeneratorScreen() {
                     put("font_size", fontSize.trim())
                     put("logo_asset", logoAsset.trim())
                     put("icon_asset", iconAsset.trim())
+                    put("nav_order", JSONArray(navOrder.split(",").map { it.trim() }.filter { it in listOf("Home", "Services", "Updates", "Profile", "Settings") }.distinct()))
                 }
             } else {
                 val parsed = JSONTokener(editor).nextValue()
@@ -422,6 +425,12 @@ fun GeneratorScreen() {
                         OutlinedTextField(fontSize, { fontSize = it }, label = { Text("Font Size") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(logoAsset, { logoAsset = it }, label = { Text("Logo Asset / URL") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(iconAsset, { iconAsset = it }, label = { Text("Icon Asset / URL") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(
+                            navOrder, { navOrder = it },
+                            label = { Text("Bottom Bar Order (Home, Services, Updates, Profile, Settings)") },
+                            supportingText = { Text("কমা দিয়ে নাম লিখে বারের ক্রম নির্ধারণ করুন। অপ্রয়োজনীয় নাম বাদ দিন।") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
                         Card(colors = CardDefaults.cardColors(containerColor = safeColor(backgroundColor, Color.White))) {
                             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
