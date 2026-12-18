@@ -726,6 +726,39 @@ fun GeneratorScreen() {
                                         singleLine = true, modifier = Modifier.fillMaxWidth()
                                     )
                                     OutlinedTextField(
+                                        value = itemEn.optString("button_color", itemAr.optString("button_color", "#FFFFFF")),
+                                        onValueChange = { value ->
+                                            itemEn.put("button_color", value.trim()); itemAr.put("button_color", value.trim())
+                                            editableEn.put(itemIndex, itemEn); editableAr.put(itemIndex, itemAr)
+                                            editor = JSONObject(editor).put("items_en", editableEn).put("items_ar", editableAr).also { it.remove("items") }.toString(2)
+                                        },
+                                        label = { Text("Button background color (HEX, e.g. #FFFFFF)") },
+                                        singleLine = true, modifier = Modifier.fillMaxWidth()
+                                    )
+                                    OutlinedTextField(
+                                        value = itemEn.optString("text_color", itemAr.optString("text_color", "#1B2B24")),
+                                        onValueChange = { value ->
+                                            itemEn.put("text_color", value.trim()); itemAr.put("text_color", value.trim())
+                                            editableEn.put(itemIndex, itemEn); editableAr.put(itemIndex, itemAr)
+                                            editor = JSONObject(editor).put("items_en", editableEn).put("items_ar", editableAr).also { it.remove("items") }.toString(2)
+                                        },
+                                        label = { Text("Button text/icon color (HEX)") },
+                                        singleLine = true, modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Text("BUTTON SIZE", style = MaterialTheme.typography.labelLarge)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf("small", "medium", "large").forEach { size ->
+                                            OutlinedButton(onClick = {
+                                                itemEn.put("button_size", size); itemAr.put("button_size", size)
+                                                editableEn.put(itemIndex, itemEn); editableAr.put(itemIndex, itemAr)
+                                                editor = JSONObject(editor).put("items_en", editableEn).put("items_ar", editableAr).also { it.remove("items") }.toString(2)
+                                                status = "Button size: $size — Publish করুন।"
+                                            }, modifier = Modifier.weight(1f)) {
+                                                Text(if (itemEn.optString("button_size", "medium") == size) "✓ $size" else size)
+                                            }
+                                        }
+                                    }
+                                    OutlinedTextField(
                                         value = itemEn.optString("button_layout", itemAr.optString("button_layout", "grid")),
                                         onValueChange = { value ->
                                             itemEn.put("button_layout", value.trim()); itemAr.put("button_layout", value.trim())
