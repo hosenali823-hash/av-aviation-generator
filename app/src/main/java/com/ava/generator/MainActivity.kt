@@ -645,6 +645,27 @@ fun GeneratorScreen() {
                             val old = try { JSONTokener(editor).nextValue() as? JSONArray } catch (_: Exception) { null }
                             JSONObject().apply { if (old != null) put("items", old) }
                         }
+                        Text("SERVICE PAGE LAYOUT & BUTTON POSITION", style = MaterialTheme.typography.titleSmall)
+                        Text("মূল App-এর Services পেজে বাটনের বিন্যাস বেছে নিন।", style = MaterialTheme.typography.bodySmall)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("grid" to "Grid", "list" to "List").forEach { (value, label) ->
+                                OutlinedButton(onClick = {
+                                    val root = JSONObject(editor).put("layout", value)
+                                    editor = root.toString(2)
+                                    status = "Services layout: $label — Publish করুন।"
+                                }, modifier = Modifier.weight(1f)) { Text(if (menuRoot.optString("layout", "grid") == value) "✓ $label" else label) }
+                            }
+                        }
+                        Text("BUTTON CONTENT POSITION", style = MaterialTheme.typography.titleSmall)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("start" to "Left", "center" to "Center", "end" to "Right").forEach { (value, label) ->
+                                OutlinedButton(onClick = {
+                                    val root = JSONObject(editor).put("button_position", value)
+                                    editor = root.toString(2)
+                                    status = "Button position: $label — Publish করুন।"
+                                }, modifier = Modifier.weight(1f)) { Text(if (menuRoot.optString("button_position", "center") == value) "✓ $label" else label) }
+                            }
+                        }
                         Text("BILINGUAL MENU / القائمة باللغتين", style = MaterialTheme.typography.titleSmall)
                         Text("নতুন Menu Item যোগ করুন — English ও Arabic", style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(menuTitleEn, { menuTitleEn = it }, label = { Text("Title (English)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
