@@ -1057,6 +1057,18 @@ fun GeneratorScreen() {
                                 label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth()
                             )
                         }
+                        OutlinedTextField(
+                            value = profileSettings.optString("section_order", "passport,resident_id,details,digital_id"),
+                            onValueChange = { value ->
+                                val root = JSONObject(editor)
+                                val settings = root.optJSONObject("profile_settings") ?: JSONObject()
+                                settings.put("section_order", value.trim()); root.put("profile_settings", settings)
+                                editor = root.toString(2)
+                            },
+                            label = { Text("Section order (passport,resident_id,details,digital_id)") },
+                            supportingText = { Text("কমা দিয়ে ক্রম লিখুন। যেমন: digital_id,passport,resident_id,details") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                         listOf(
                             "show_passport" to "Show Passport Card",
                             "show_resident_id" to "Show Resident ID Card",
