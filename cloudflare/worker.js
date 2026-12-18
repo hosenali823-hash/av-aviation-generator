@@ -463,7 +463,8 @@ async function adminMedia(request, env, path, url) {
   }
   if (request.method === "GET" && path.startsWith("/api/media/")) {
     const key = path.slice("/api/media/".length);
-    if (!/^published\/[0-9a-f-]{36}\.(png|jpg|webp)$/i.test(key)) return errorReply("Invalid media key.", 400);
+    // Keep previously uploaded generator/ assets readable after migration.
+    if (!/^(published|generator)\/[0-9a-f-]{36}\.(png|jpg|webp)$/i.test(key)) return errorReply("Invalid media key.", 400);
     const object = await env.MEDIA.get(key);
     if (!object) return errorReply("Media file not found.", 404);
     const headers = new Headers(CORS_HEADERS);
