@@ -1150,7 +1150,9 @@ fun GeneratorScreen() {
                         }
                         listOf(
                             "profile_content_alignment" to "Profile content alignment (start/center/end)",
-                            "profile_photo_alignment" to "Profile photo alignment (start/center/end)"
+                            "profile_photo_alignment" to "Profile photo alignment (start/center/end)",
+                            "document_card_alignment" to "Document card position (start/center/end)",
+                            "document_field_alignment" to "Document field alignment (start/center/end)"
                         ).forEach { (key, label) ->
                             OutlinedTextField(value = profileSettings.optString(key, "center"), onValueChange = { value ->
                                 val root = JSONObject(editor)
