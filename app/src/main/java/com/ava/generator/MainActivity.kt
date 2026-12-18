@@ -5,6 +5,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -44,6 +48,64 @@ private fun prettyJson(raw: String): String {
 private fun safeColor(value: String, fallback: Color): Color =
     try { Color(AndroidColor.parseColor(value.trim())) } catch (_: Exception) { fallback }
 
+private fun startApkBuild(appName: String, key: String): String {
+    val boundary = "AVGen" + System.currentTimeMillis()
+    val conn = (URL(API_BASE + "/api/build").openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"
+        connectTimeout = 20000
+        readTimeout = 60000
+        doOutput = true
+        setRequestProperty("X-Generator-Key", key)
+        setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+        setRequestProperty("Accept", "application/json")
+    }
+    conn.outputStream.use { out ->
+        fun field(name: String, value: String) {
+            out.write("--$boundary\r\n".toByteArray())
+            out.write("Content-Disposition: form-data; name=\"$name\"\r\n\r\n".toByteArray())
+            out.write(value.toByteArray(Charsets.UTF_8))
+            out.write("\r\n".toByteArray())
+        }
+        field("app_name", appName)
+        field("config_json", """{"texts":{},"logos":{},"dashboard":{}}""")
+        out.write("--$boundary--\r\n".toByteArray())
+    }
+    val code = conn.responseCode
+    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+    val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+    conn.disconnect()
+    if (code !in 200..299) throw Exception("HTTP $code: $response")
+    return response
+}
+
+@Composable
+private fun ColorSamplePicker(label: String, selected: String, onSelect: (String) -> Unit) {
+    val samples = listOf(
+        "Absher Green" to "#00854A", "Deep Green" to "#006B45",
+        "Navy" to "#123B5D", "Blue" to "#1565C0", "Teal" to "#008C95",
+        "Purple" to "#6750A4", "Red" to "#B3261E", "Orange" to "#C65D18",
+        "White" to "#FFFFFF", "Light Gray" to "#F3F5F4",
+        "Dark" to "#1B2B24", "Black" to "#000000"
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            samples.forEach { (name, hex) ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(62.dp)) {
+                    Box(
+                        Modifier.size(38.dp)
+                            .border(if (selected.equals(hex, true)) 3.dp else 1.dp, if (selected.equals(hex, true)) MaterialTheme.colorScheme.primary else Color.LightGray, CircleShape)
+                            .padding(3.dp)
+                            .background(safeColor(hex, Color.White), CircleShape)
+                            .clickable { onSelect(hex) }
+                    )
+                    Text(name, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun GeneratorScreen() {
     val activity = LocalContext.current as ComponentActivity
@@ -74,6 +136,9 @@ fun GeneratorScreen() {
     var fontSize by remember { mutableStateOf("14") }
     var logoAsset by remember { mutableStateOf("") }
     var iconAsset by remember { mutableStateOf("") }
+    var buildKey by remember { mutableStateOf("") }
+    var buildStatus by remember { mutableStateOf("") }
+    var buildBusy by remember { mutableStateOf(false) }
 
     fun api(path: String, method: String = "GET", body: String? = null, key: String = adminKey): String {
         val conn = URL(API_BASE + path).openConnection() as HttpURLConnection
@@ -347,11 +412,11 @@ fun GeneratorScreen() {
                     if (section == "design") {
                         Text("ডিজাইন সেটিংস", style = MaterialTheme.typography.titleSmall)
                         OutlinedTextField(designName, { designName = it }, label = { Text("App Name") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(primaryColor, { primaryColor = it }, label = { Text("Primary Color (#RRGGBB)") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(secondaryColor, { secondaryColor = it }, label = { Text("Secondary Color") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(backgroundColor, { backgroundColor = it }, label = { Text("Background Color") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(surfaceColor, { surfaceColor = it }, label = { Text("Surface Color") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(textColor, { textColor = it }, label = { Text("Text Color") }, modifier = Modifier.fillMaxWidth())
+                        ColorSamplePicker("Primary Color", primaryColor) { primaryColor = it }
+                        ColorSamplePicker("Secondary Color", secondaryColor) { secondaryColor = it }
+                        ColorSamplePicker("Page Background", backgroundColor) { backgroundColor = it }
+                        ColorSamplePicker("Card / Surface Color", surfaceColor) { surfaceColor = it }
+                        ColorSamplePicker("Text Color", textColor) { textColor = it }
                         OutlinedTextField(fontFamily, { fontFamily = it }, label = { Text("Font Family") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(fontSize, { fontSize = it }, label = { Text("Font Size") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(logoAsset, { logoAsset = it }, label = { Text("Logo Asset / URL") }, modifier = Modifier.fillMaxWidth())
@@ -516,6 +581,45 @@ fun GeneratorScreen() {
                     Button(onClick = { publishSection() }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
                         Text("Publish $section")
                     }
+                }
+            }
+
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("APP BUILD", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("এখান থেকে APK Build শুরু হবে। Build Access Key আলাদা; Admin Key নয়।", style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(
+                        value = buildKey, onValueChange = { buildKey = it },
+                        label = { Text("Generator Build Access Key") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(), singleLine = true
+                    )
+                    Button(
+                        onClick = {
+                            if (buildKey.isBlank()) { buildStatus = "Build Access Key দিন"; return@Button }
+                            buildBusy = true
+                            buildStatus = "APK Build request পাঠানো হচ্ছে..."
+                            val appName = designName.trim().ifBlank { "AV Aviation" }
+                            thread {
+                                try {
+                                    val result = startApkBuild(appName, buildKey.trim())
+                                    activity.runOnUiThread {
+                                        buildBusy = false
+                                        buildStatus = "Build request accepted: $result"
+                                    }
+                                } catch (e: Exception) {
+                                    activity.runOnUiThread {
+                                        buildBusy = false
+                                        buildStatus = "Build failed: ${e.message}"
+                                    }
+                                }
+                            }
+                        },
+                        enabled = !buildBusy && buildKey.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (buildBusy) "Building..." else "Build APK") }
+                    if (buildBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (buildStatus.isNotBlank()) Text(buildStatus, style = MaterialTheme.typography.bodySmall)
                 }
             }
 
