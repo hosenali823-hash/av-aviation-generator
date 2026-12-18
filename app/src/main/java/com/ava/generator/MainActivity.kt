@@ -175,6 +175,7 @@ fun GeneratorScreen() {
     var buildStatus by remember { mutableStateOf("") }
     var buildBusy by remember { mutableStateOf(false) }
     var navOrder by remember { mutableStateOf("Home, Services, Family, Worker, Other") }
+    var navVisible by remember { mutableStateOf(setOf("Home", "Services", "Family", "Worker", "Other")) }
     var uploadTarget by remember { mutableStateOf("") }
     var uploadStatus by remember { mutableStateOf("") }
     var uploadBusy by remember { mutableStateOf(false) }
@@ -289,8 +290,9 @@ fun GeneratorScreen() {
                 fontSize = data.optString("font_size", "14")
                 logoAsset = data.optString("logo_asset", "")
                 iconAsset = data.optString("icon_asset", "")
-                navOrder = data.optJSONArray("nav_order")?.let { a -> (0 until a.length()).map { a.optString(it) }.joinToString(", ") } ?: navOrder
-                if (navOrder.isBlank() || navOrder == "Home, Services, Updates, Profile, Settings") navOrder = "Home, Services, Family, Worker, Other"
+                navOrder = data.optJSONArray("nav_order")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it in listOf("Home", "Services", "Family", "Worker", "Other") }.distinct().joinToString(", ") }?.takeIf { it.isNotBlank() } ?: "Home, Services, Family, Worker, Other"
+                navVisible = data.optJSONArray("nav_visibility")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it in listOf("Home", "Services", "Family", "Worker", "Other") }.toSet() } ?: setOf("Home", "Services", "Family", "Worker", "Other")
+                if (navVisible.isEmpty()) navVisible = setOf("Home")
             }
         }
     }
@@ -309,7 +311,10 @@ fun GeneratorScreen() {
                     put("font_size", fontSize.trim())
                     put("logo_asset", logoAsset.trim())
                     put("icon_asset", iconAsset.trim())
-                    put("nav_order", JSONArray(navOrder.split(",").map { it.trim() }.filter { it in listOf("Home", "Services", "Family", "Worker", "Other") }.distinct()))
+                    val allowedTabs = listOf("Home", "Services", "Family", "Worker", "Other")
+                    val orderedTabs = navOrder.split(",").map { it.trim() }.filter { it in allowedTabs }.distinct()
+                    put("nav_order", JSONArray(orderedTabs + allowedTabs.filter { it !in orderedTabs }))
+                    put("nav_visibility", JSONArray(navVisible.ifEmpty { setOf("Home") }.toList()))
                 }
             } else {
                 val parsed = JSONTokener(editor).nextValue()
@@ -559,12 +564,35 @@ fun GeneratorScreen() {
                         OutlinedButton(onClick = { uploadTarget = "icon"; imagePicker.launch("image/*") }, enabled = !uploadBusy) { Text("ফোন থেকে App Icon Upload") }
                         if (iconAsset.isNotBlank()) AsyncImage(model = iconAsset, contentDescription = "App icon preview", modifier = Modifier.size(88.dp))
                         if (uploadStatus.isNotBlank()) Text(uploadStatus, style = MaterialTheme.typography.bodySmall)
-                        OutlinedTextField(
-                            navOrder, { navOrder = it },
-                            label = { Text("Bottom Bar Order (Home, Services, Family, Worker, Other)") },
-                            supportingText = { Text("কমা দিয়ে নাম লিখে বারের ক্রম নির্ধারণ করুন। অপ্রয়োজনীয় নাম বাদ দিন।") },
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        Text("BOTTOM NAVIGATION / ترتيب الشريط السفلي", style = MaterialTheme.typography.titleSmall)
+                        Text("যে অপশন দেখাতে চান সেগুলো চালু রাখুন। ↑ ↓ দিয়ে ক্রম পরিবর্তন করুন।", style = MaterialTheme.typography.bodySmall)
+                        val allowedTabs = listOf("Home", "Services", "Family", "Worker", "Other")
+                        val orderedTabs = (navOrder.split(",").map { it.trim() }.filter { it in allowedTabs }.distinct() + allowedTabs.filter { it !in navOrder.split(",").map { v -> v.trim() } })
+                        orderedTabs.forEachIndexed { index, tabName ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(
+                                    checked = tabName in navVisible,
+                                    onCheckedChange = { checked ->
+                                        navVisible = if (checked) navVisible + tabName else if (navVisible.size > 1) navVisible - tabName else navVisible
+                                    }
+                                )
+                                Text(tabName, modifier = Modifier.weight(1f))
+                                TextButton(onClick = {
+                                    if (index > 0) {
+                                        val list = orderedTabs.toMutableList()
+                                        val item = list.removeAt(index); list.add(index - 1, item)
+                                        navOrder = list.joinToString(", ")
+                                    }
+                                }, enabled = index > 0) { Text("↑") }
+                                TextButton(onClick = {
+                                    if (index < orderedTabs.lastIndex) {
+                                        val list = orderedTabs.toMutableList()
+                                        val item = list.removeAt(index); list.add(index + 1, item)
+                                        navOrder = list.joinToString(", ")
+                                    }
+                                }, enabled = index < orderedTabs.lastIndex) { Text("↓") }
+                            }
+                        }
 
                         Card(colors = CardDefaults.cardColors(containerColor = safeColor(backgroundColor, Color.White))) {
                             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
