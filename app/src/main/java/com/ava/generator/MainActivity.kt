@@ -57,7 +57,7 @@ private fun uploadGeneratorImage(context: Context, uri: Uri, adminKey: String): 
     }
     conn.outputStream.use { out ->
         out.write("--$boundary\r\n".toByteArray())
-        out.write("Content-Disposition: form-data; name=\\\"file\\\"; filename=\\\"upload.$ext\\\"\r\n".toByteArray())
+        out.write("Content-Disposition: form-data; name=\"file\"; filename=\"upload.$ext\"\r\n".toByteArray())
         out.write("Content-Type: $mime\r\n\r\n".toByteArray())
         out.write(bytes); out.write("\r\n--$boundary--\r\n".toByteArray())
     }
