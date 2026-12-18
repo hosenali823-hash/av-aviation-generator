@@ -204,6 +204,8 @@ fun GeneratorScreen() {
                                 root.put("profile", profile)
                                 editor = root.toString(2)
                             }
+                            "passport" -> updateDocumentField("passport", "image_url", uploadedUrl)
+                            "resident_id" -> updateDocumentField("resident_id", "image_url", uploadedUrl)
                         }
                         uploadBusy = false
                         uploadStatus = "ছবি Upload হয়েছে: $uploadedUrl"
@@ -656,7 +658,12 @@ fun GeneratorScreen() {
                         OutlinedTextField(residentEditor.optString("issue_date", ""), { updateDocumentField("resident_id", "issue_date", it) }, label = { Text("Resident ID Issue Date") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(residentEditor.optString("expiry_date", ""), { updateDocumentField("resident_id", "expiry_date", it) }, label = { Text("Resident ID Expiry Date") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(residentEditor.optString("nationality", ""), { updateDocumentField("resident_id", "nationality", it) }, label = { Text("Resident ID Nationality") }, modifier = Modifier.fillMaxWidth())
-                        Text("ছবি সরাসরি Upload সুবিধা Worker API আপডেটের পর যোগ হবে।", style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(passportEditor.optString("image_url", ""), { updateDocumentField("passport", "image_url", it) }, label = { Text("Passport Image URL") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedButton(onClick = { uploadTarget = "passport"; imagePicker.launch("image/*") }, enabled = !uploadBusy) { Text("ফোন থেকে Passport ছবি Upload") }
+                        if (passportEditor.optString("image_url").isNotBlank()) AsyncImage(model = passportEditor.optString("image_url"), contentDescription = "Passport preview", modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp))
+                        OutlinedTextField(residentEditor.optString("image_url", ""), { updateDocumentField("resident_id", "image_url", it) }, label = { Text("Resident ID Image URL") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedButton(onClick = { uploadTarget = "resident_id"; imagePicker.launch("image/*") }, enabled = !uploadBusy) { Text("ফোন থেকে Resident ID ছবি Upload") }
+                        if (residentEditor.optString("image_url").isNotBlank()) AsyncImage(model = residentEditor.optString("image_url"), contentDescription = "Resident ID preview", modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp))
                         Divider()
                     }
 
