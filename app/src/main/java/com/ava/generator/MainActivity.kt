@@ -1107,6 +1107,31 @@ fun GeneratorScreen() {
                                 editor = root.toString(2)
                             }, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         }
+                        Text("PROFILE WIDTH / HEIGHT / DOCUMENT LAYOUT", style = MaterialTheme.typography.titleSmall)
+                        listOf(
+                            "profile_card_width" to "Profile header width (%)",
+                            "profile_card_min_height" to "Profile header minimum height (dp)",
+                            "document_card_width" to "Passport / Resident ID width (%)",
+                            "document_image_height" to "Resident ID image height (dp)",
+                            "digital_id_width" to "Digital ID width (%)"
+                        ).forEach { (key, label) ->
+                            OutlinedTextField(value = profileSettings.optString(key), onValueChange = { value ->
+                                val root = JSONObject(editor)
+                                val settings = root.optJSONObject("profile_settings") ?: JSONObject()
+                                settings.put(key, value.filter { it.isDigit() }); root.put("profile_settings", settings)
+                                editor = root.toString(2)
+                            }, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        }
+                        listOf(
+                            "document_field_columns" to "Document data columns (1 / 2 / 3)"
+                        ).forEach { (key, label) ->
+                            OutlinedTextField(value = profileSettings.optString(key, "2"), onValueChange = { value ->
+                                val root = JSONObject(editor)
+                                val settings = root.optJSONObject("profile_settings") ?: JSONObject()
+                                settings.put(key, value.filter { it.isDigit() }); root.put("profile_settings", settings)
+                                editor = root.toString(2)
+                            }, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        }
                         listOf(
                             "profile_content_alignment" to "Profile content alignment (start/center/end)",
                             "profile_photo_alignment" to "Profile photo alignment (start/center/end)"
