@@ -179,6 +179,10 @@ fun GeneratorScreen() {
     var showHeaderLogo by remember { mutableStateOf(true) }
     var showRefreshButton by remember { mutableStateOf(true) }
     var showLogoutButton by remember { mutableStateOf(true) }
+    var menuTitleEn by remember { mutableStateOf("") }
+    var menuDescriptionEn by remember { mutableStateOf("") }
+    var menuTitleAr by remember { mutableStateOf("") }
+    var menuDescriptionAr by remember { mutableStateOf("") }
     var uploadTarget by remember { mutableStateOf("") }
     var uploadStatus by remember { mutableStateOf("") }
     var uploadBusy by remember { mutableStateOf(false) }
@@ -642,6 +646,30 @@ fun GeneratorScreen() {
                             JSONObject().apply { if (old != null) put("items", old) }
                         }
                         Text("BILINGUAL MENU / القائمة باللغتين", style = MaterialTheme.typography.titleSmall)
+                        Text("নতুন Menu Item যোগ করুন — English ও Arabic", style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(menuTitleEn, { menuTitleEn = it }, label = { Text("Title (English)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(menuDescriptionEn, { menuDescriptionEn = it }, label = { Text("Description (English)") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                        OutlinedTextField(menuTitleAr, { menuTitleAr = it }, label = { Text("العنوان (العربية)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(menuDescriptionAr, { menuDescriptionAr = it }, label = { Text("الوصف (العربية)") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                        Button(onClick = {
+                            try {
+                                val root = JSONObject(editor)
+                                val en = root.optJSONArray("items_en") ?: root.optJSONArray("items") ?: JSONArray()
+                                val ar = root.optJSONArray("items_ar") ?: JSONArray()
+                                if (menuTitleEn.isBlank() && menuTitleAr.isBlank()) {
+                                    status = "কমপক্ষে English অথবা Arabic Title দিন"
+                                } else {
+                                    en.put(JSONObject().put("title", menuTitleEn.trim()).put("description", menuDescriptionEn.trim()))
+                                    ar.put(JSONObject().put("title", menuTitleAr.trim().ifBlank { menuTitleEn.trim() }).put("description", menuDescriptionAr.trim().ifBlank { menuDescriptionEn.trim() }))
+                                    root.put("items_en", en)
+                                    root.put("items_ar", ar)
+                                    root.remove("items")
+                                    editor = root.toString(2)
+                                    menuTitleEn = ""; menuDescriptionEn = ""; menuTitleAr = ""; menuDescriptionAr = ""
+                                    status = "নতুন bilingual menu item যোগ হয়েছে। Publish করুন।"
+                                }
+                            } catch (e: Exception) { status = "Menu item যোগ করা যায়নি: ${e.message}" }
+                        }, enabled = !loading, modifier = Modifier.fillMaxWidth()) { Text("Add Menu Item / إضافة عنصر") }
                         Text("প্রতিটি item-এ title ও description-এর English/Arabic মান দিন।", style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(
                             (menuRoot.optJSONArray("items_en") ?: menuRoot.optJSONArray("items") ?: JSONArray()).toString(2),
