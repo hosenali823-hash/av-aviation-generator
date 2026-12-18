@@ -348,6 +348,16 @@ fun GeneratorScreen() {
         } catch (e: Exception) { status = "Profile JSON ভুল: ${e.message}" }
     }
 
+    fun updateCompanyField(field: String, value: String) {
+        try {
+            val root = JSONObject(editor)
+            val company = root.optJSONObject("company") ?: JSONObject()
+            company.put(field, value)
+            root.put("company", company)
+            editor = root.toString(2)
+        } catch (e: Exception) { status = "Company JSON ভুল: ${e.message}" }
+    }
+
     fun updateProfileDetails(value: String) {
         try {
             val root = JSONObject(editor)
@@ -663,15 +673,25 @@ fun GeneratorScreen() {
                         OutlinedButton(onClick = { uploadTarget = "profile"; imagePicker.launch("image/*") }, enabled = !uploadBusy) { Text("ফোন থেকে Profile ছবি Upload") }
                         if (profileEditor.optString("profile_image_url").isNotBlank()) AsyncImage(model = profileEditor.optString("profile_image_url"), contentDescription = "Profile photo preview", modifier = Modifier.size(104.dp))
                         Text("Digital ID কার্ড Profile Name, ID Number, Profile Photo এবং Resident ID তথ্য থেকে স্বয়ংক্রিয়ভাবে তৈরি হবে। আলাদা কার্ডের ছবি Upload করতে হবে না।", style = MaterialTheme.typography.bodySmall)
+                        Text("COMPANY DETAILS / بيانات الشركة", style = MaterialTheme.typography.titleSmall)
+                        val companyEditor = try { JSONObject(editor).optJSONObject("company") ?: JSONObject() } catch (_: Exception) { JSONObject() }
+                        OutlinedTextField(companyEditor.optString("name_en"), { updateCompanyField("name_en", it) }, label = { Text("Company Name (English)") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(companyEditor.optString("name_ar"), { updateCompanyField("name_ar", it) }, label = { Text("اسم الشركة (العربية)") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(companyEditor.optString("registration_number"), { updateCompanyField("registration_number", it) }, label = { Text("Company Registration Number / رقم تسجيل الشركة") }, modifier = Modifier.fillMaxWidth())
                         if (uploadStatus.isNotBlank()) Text(uploadStatus, style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField((profileEditor.optJSONObject("details") ?: JSONObject()).toString(2), { updateProfileDetails(it) }, label = { Text("Other Profile Details (JSON Object)") }, minLines = 4, modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp))
                         Text("MY PASSPORT", style = MaterialTheme.typography.titleSmall)
                         val passportEditor = try { JSONObject(editor).optJSONObject("passport") ?: JSONObject() } catch (_: Exception) { JSONObject() }
                         OutlinedTextField(passportEditor.optString("number", ""), { updateDocumentField("passport", "number", it) }, label = { Text("Passport Number") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(passportEditor.optString("number_ar", ""), { updateDocumentField("passport", "number_ar", it) }, label = { Text("رقم جواز السفر (Arabic)") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(passportEditor.optString("name", ""), { updateDocumentField("passport", "name", it) }, label = { Text("Passport Name") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(passportEditor.optString("name_ar", ""), { updateDocumentField("passport", "name_ar", it) }, label = { Text("اسم حامل جواز السفر (Arabic)") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(passportEditor.optString("issue_date", ""), { updateDocumentField("passport", "issue_date", it) }, label = { Text("Passport Issue Date") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(passportEditor.optString("issue_date_ar", ""), { updateDocumentField("passport", "issue_date_ar", it) }, label = { Text("تاريخ إصدار جواز السفر (Arabic)") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(passportEditor.optString("expiry_date", ""), { updateDocumentField("passport", "expiry_date", it) }, label = { Text("Passport Expiry Date") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(passportEditor.optString("expiry_date_ar", ""), { updateDocumentField("passport", "expiry_date_ar", it) }, label = { Text("تاريخ انتهاء جواز السفر (Arabic)") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(passportEditor.optString("nationality", ""), { updateDocumentField("passport", "nationality", it) }, label = { Text("Passport Nationality") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(passportEditor.optString("nationality_ar", ""), { updateDocumentField("passport", "nationality_ar", it) }, label = { Text("الجنسية (Arabic)") }, modifier = Modifier.fillMaxWidth())
                         Divider()
                         Text("MY RESIDENT ID", style = MaterialTheme.typography.titleSmall)
                         val residentEditor = try { JSONObject(editor).optJSONObject("resident_id") ?: JSONObject() } catch (_: Exception) { JSONObject() }
