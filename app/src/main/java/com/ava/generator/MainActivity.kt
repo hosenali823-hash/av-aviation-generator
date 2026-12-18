@@ -1122,6 +1122,40 @@ fun GeneratorScreen() {
                                 editor = root.toString(2)
                             }, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         }
+                        Text("PERSONAL INFORMATION CARD", style = MaterialTheme.typography.titleSmall)
+                        listOf(
+                            "details_card_radius" to "Personal info card corner radius (dp)",
+                            "details_card_padding" to "Personal info card inner padding (dp)",
+                            "details_row_spacing" to "Personal info card vertical gap (dp)"
+                        ).forEach { (key, label) ->
+                            OutlinedTextField(value = profileSettings.optString(key), onValueChange = { value ->
+                                val root = JSONObject(editor)
+                                val settings = root.optJSONObject("profile_settings") ?: JSONObject()
+                                settings.put(key, value.filter { it.isDigit() }); root.put("profile_settings", settings)
+                                editor = root.toString(2)
+                            }, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        }
+                        OutlinedTextField(value = profileSettings.optString("details_card_color", "#FFFFFF"), onValueChange = { value ->
+                            val root = JSONObject(editor)
+                            val settings = root.optJSONObject("profile_settings") ?: JSONObject()
+                            settings.put("details_card_color", value.trim()); root.put("profile_settings", settings)
+                            editor = root.toString(2)
+                        }, label = { Text("Personal info card color (hex)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = profileSettings.optString("details_field_alignment", "start"), onValueChange = { value ->
+                            val root = JSONObject(editor)
+                            val settings = root.optJSONObject("profile_settings") ?: JSONObject()
+                            settings.put("details_field_alignment", value.trim().lowercase()); root.put("profile_settings", settings)
+                            editor = root.toString(2)
+                        }, label = { Text("Personal info text alignment (start/center/end)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = profileSettings.optBoolean("show_profile_detail_icons", true), onCheckedChange = { checked ->
+                                val root = JSONObject(editor)
+                                val settings = root.optJSONObject("profile_settings") ?: JSONObject()
+                                settings.put("show_profile_detail_icons", checked); root.put("profile_settings", settings)
+                                editor = root.toString(2)
+                            })
+                            Text("Show personal info icons")
+                        }
                         Text("PROFILE / DOCUMENT SPACING", style = MaterialTheme.typography.titleSmall)
                         listOf(
                             "profile_section_spacing" to "Profile section gap (dp)",
