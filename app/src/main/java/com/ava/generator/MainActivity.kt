@@ -1,4 +1,3 @@
-
 package com.ava.generator
 
 import android.os.Bundle
@@ -11,591 +10,328 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import kotlin.concurrent.thread
+
+private const val API_BASE = "https://av-aviation-generator.hosenali823.workers.dev"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            GeneratorScreen()
-        }
+        setContent { MaterialTheme { GeneratorScreen() } }
     }
 }
 
 @Composable
 fun GeneratorScreen() {
     val activity = LocalContext.current as ComponentActivity
-
     var adminKey by remember { mutableStateOf("") }
-    var adminVerified by remember { mutableStateOf(false) }
-    var status by remember {
-        mutableStateOf("Generator Admin Key দিয়ে প্রবেশ করুন")
-    }
+    var loggedIn by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Generator Admin Key দিয়ে Login করুন") }
 
-    var users by remember { mutableStateOf("") }
-    var selectedId by remember { mutableStateOf(0) }
+    var usersRaw by remember { mutableStateOf("") }
+    var search by remember { mutableStateOf("") }
+    var selectedId by remember { mutableIntStateOf(0) }
     var username by remember { mutableStateOf("") }
     var displayName by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var active by remember { mutableStateOf(true) }
+    var confirmDelete by remember { mutableStateOf(false) }
 
     var section by remember { mutableStateOf("design") }
-    var publishedJson by remember { mutableStateOf("{}") }
-    var deleteDialog by remember { mutableStateOf(false) }
+    var editor by remember { mutableStateOf("{}") }
+    var designName by remember { mutableStateOf("") }
+    var primaryColor by remember { mutableStateOf("#1565C0") }
+    var secondaryColor by remember { mutableStateOf("#0D47A1") }
+    var backgroundColor by remember { mutableStateOf("#FFFFFF") }
+    var textColor by remember { mutableStateOf("#202124") }
+    var fontFamily by remember { mutableStateOf("default") }
+    var fontSize by remember { mutableStateOf("14") }
 
-    val baseUrl =
-        "https://av-aviation-generator.hosenali823.workers.dev"
-
-    // Parse users outside the UI rendering block.
-    val userArray = remember(users) {
+    fun api(path: String, method: String = "GET", body: String? = null, key: String = adminKey): String {
+        val conn = (URL(API_BASE + path).openConnection() as HttpURLConnection)
         try {
-            JSONObject(users).optJSONArray("users")
-        } catch (e: Exception) {
-            null
-        }
-    }
-
-    // HTTP request function
-    fun request(
-        path: String,
-        method: String = "GET",
-        body: String? = null,
-        key: String = adminKey
-    ): String {
-        val connection =
-            URL(baseUrl + path).openConnection() as HttpURLConnection
-
-        try {
-            connection.requestMethod = method
-            connection.connectTimeout = 15000
-            connection.readTimeout = 20000
-            connection.doInput = true
-
-            connection.setRequestProperty(
-                "Content-Type",
-                "application/json"
-            )
-
-            if (key.isNotBlank()) {
-                connection.setRequestProperty(
-                    "X-Generator-Admin-Key",
-                    key
-                )
-            }
-
+            conn.requestMethod = method
+            conn.connectTimeout = 15000
+            conn.readTimeout = 25000
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            if (key.isNotBlank()) conn.setRequestProperty("X-Generator-Admin-Key", key)
             if (body != null) {
-                connection.doOutput = true
-                connection.outputStream.use {
-                    it.write(body.toByteArray(Charsets.UTF_8))
-                }
+                conn.doOutput = true
+                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             }
-
-            val code = connection.responseCode
-
-            val stream = if (code in 200..299) {
-                connection.inputStream
-            } else {
-                connection.errorStream
-            }
-
-            val response = stream?.bufferedReader()?.use {
-                it.readText()
-            } ?: ""
-
-            if (code !in 200..299) {
-                throw Exception("HTTP $code: $response")
-            }
-
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val response = stream?.bufferedReader()?.use { it.readText() } ?: ""
+            if (code !in 200..299) throw Exception("HTTP $code: $response")
             return response
-
         } finally {
-            connection.disconnect()
+            conn.disconnect()
         }
     }
 
-    // Common API operation
-    fun perform(
-        path: String,
-        method: String = "GET",
-        body: String? = null,
-        successMessage: String,
-        onSuccess: (String) -> Unit = {}
-    ) {
+    fun runApi(path: String, method: String = "GET", body: String? = null,
+               success: String, done: (String) -> Unit = {}) {
         loading = true
         status = "অনুগ্রহ করে অপেক্ষা করুন..."
-
         thread {
             try {
-                val result = request(path, method, body)
-
+                val result = api(path, method, body)
                 activity.runOnUiThread {
-                    onSuccess(result)
-                    status = successMessage
+                    done(result)
+                    status = success
                     loading = false
                 }
-
             } catch (e: Exception) {
                 activity.runOnUiThread {
-                    status = "Error: ${e.message}"
+                    status = "সমস্যা: ${e.message}"
                     loading = false
                 }
             }
         }
     }
 
-    // Load users
     fun loadUsers() {
-        perform(
-            path = "/api/admin/users",
-            successMessage = "Users তালিকা লোড হয়েছে"
-        ) {
-            users = it
+        val q = URLEncoder.encode(search.trim(), "UTF-8")
+        val suffix = if (q.isBlank()) "" else "?search=$q"
+        runApi("/api/admin/users$suffix", success = "ব্যবহারকারীর তালিকা লোড হয়েছে") {
+            usersRaw = it
         }
     }
 
-    // Load published data
-    fun loadPublished() {
-        perform(
-            path = "/api/admin/published-data",
-            successMessage = "Published Data লোড হয়েছে"
-        ) {
-            val json = JSONObject(it)
-            val published = json.optJSONObject("published")
-
-            publishedJson = published?.toString(2) ?: "{}"
+    fun loadSection() {
+        runApi("/api/admin/published-data?key=$section", success = "$section তথ্য লোড হয়েছে") {
+            val root = JSONObject(it)
+            val data = root.optJSONObject("data") ?: JSONObject()
+            editor = data.toString(2)
+            if (section == "design") {
+                designName = data.optString("app_name", "")
+                primaryColor = data.optString("primary_color", "#1565C0")
+                secondaryColor = data.optString("secondary_color", "#0D47A1")
+                backgroundColor = data.optString("background_color", "#FFFFFF")
+                textColor = data.optString("text_color", "#202124")
+                fontFamily = data.optString("font_family", "default")
+                fontSize = data.optString("font_size", "14")
+            }
         }
     }
 
-    // Publish data
-    fun savePublished() {
+    fun publishSection() {
         try {
-            val parsed = JSONTokener(publishedJson).nextValue()
-
-            if (parsed !is JSONObject) {
-                throw Exception("JSON Object দিতে হবে")
-            }
-
-            val body = JSONObject()
-                .put("published", parsed)
-                .toString()
-
-            perform(
-                path = "/api/admin/published-data",
-                method = "PUT",
-                body = body,
-                successMessage = "Published Data Save Request সফল হয়েছে"
-            )
-
-        } catch (e: Exception) {
-            status = "JSON Error: ${e.message}"
-        }
-    }
-
-    // Create or update user
-    fun saveUser() {
-        if (displayName.isBlank()) {
-            status = "Display Name লিখুন"
-            return
-        }
-
-        if (selectedId == 0) {
-            if (username.isBlank() || password.isBlank()) {
-                status = "Username ও Password লিখুন"
-                return
-            }
-
-            val body = JSONObject()
-                .put("username", username.trim())
-                .put("password", password)
-                .put("display_name", displayName.trim())
-                .toString()
-
-            perform(
-                path = "/api/admin/users",
-                method = "POST",
-                body = body,
-                successMessage = "User Create Request সফল হয়েছে"
-            ) {
-                selectedId = 0
-                username = ""
-                displayName = ""
-                password = ""
-                users = ""
-            }
-
-        } else {
-            val body = JSONObject()
-                .put("id", selectedId)
-                .put("display_name", displayName.trim())
-                .put("active", active)
-                .apply {
-                    if (password.isNotBlank()) {
-                        put("password", password)
-                    }
+            val data = if (section == "design") {
+                JSONObject(editor).apply {
+                    put("app_name", designName.trim())
+                    put("primary_color", primaryColor.trim())
+                    put("secondary_color", secondaryColor.trim())
+                    put("background_color", backgroundColor.trim())
+                    put("text_color", textColor.trim())
+                    put("font_family", fontFamily.trim())
+                    put("font_size", fontSize.trim())
                 }
-                .toString()
-
-            perform(
-                path = "/api/admin/users",
-                method = "PATCH",
-                body = body,
-                successMessage = "User Update Request সফল হয়েছে"
-            ) {
-                password = ""
-                users = ""
-            }
-        }
-    }
-
-    // Delete user
-    fun deleteUser() {
-        val body = JSONObject()
-            .put("id", selectedId)
-            .toString()
-
-        perform(
-            path = "/api/admin/users",
-            method = "DELETE",
-            body = body,
-            successMessage = "User Delete Request সফল হয়েছে"
-        ) {
-            selectedId = 0
-            username = ""
-            displayName = ""
-            password = ""
-            users = ""
-        }
-    }
-
-    MaterialTheme {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                "AV Aviation Generator",
-                style = MaterialTheme.typography.headlineSmall
-            )
-
-            if (!adminVerified) {
-
-                Text(
-                    "Generator Admin Login",
-                    style = MaterialTheme.typography.titleLarge
-                )
-
-                OutlinedTextField(
-                    value = adminKey,
-                    onValueChange = { adminKey = it },
-                    label = { Text("Generator Admin Key") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-
-                Button(
-                    enabled = !loading && adminKey.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = {
-                        val enteredKey = adminKey.trim()
-
-                        loading = true
-                        status = "Admin Access যাচাই হচ্ছে..."
-
-                        thread {
-                            try {
-                                val result = request(
-                                    path = "/api/admin/check",
-                                    method = "POST",
-                                    body = "{}",
-                                    key = enteredKey
-                                )
-
-                                val json = JSONObject(result)
-
-                                if (!json.optBoolean("success", false)) {
-                                    throw Exception(
-                                        json.optString(
-                                            "message",
-                                            "Admin authentication failed"
-                                        )
-                                    )
-                                }
-
-                                activity.runOnUiThread {
-                                    adminKey = enteredKey
-                                    adminVerified = true
-                                    status = "Admin Access সফল হয়েছে"
-                                    loading = false
-                                }
-
-                            } catch (e: Exception) {
-                                activity.runOnUiThread {
-                                    status = "Access Error: ${e.message}"
-                                    loading = false
-                                }
-                            }
-                        }
-                    }
-                ) {
-                    Text("Admin Login")
-                }
-
             } else {
-
-                Text(
-                    "Admin Dashboard",
-                    style = MaterialTheme.typography.titleLarge
-                )
-
-                // USER MANAGEMENT
-                Text(
-                    "USER MANAGEMENT",
-                    style = MaterialTheme.typography.titleMedium
-                )
-
-                Button(
-                    enabled = !loading,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { loadUsers() }
-                ) {
-                    Text("Load Generator Users")
-                }
-
-                if (userArray != null) {
-                    for (i in 0 until userArray.length()) {
-                        val user = userArray.optJSONObject(i) ?: continue
-
-                        val id = user.optInt("id")
-                        val name = user.optString("display_name")
-                        val userName = user.optString("username")
-                        val isActive = user.optInt("active") == 1
-
-                        OutlinedButton(
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                selectedId = id
-                                username = userName
-                                displayName = name
-                                active = isActive
-                                password = ""
-                                status = "User নির্বাচিত হয়েছে"
-                            }
-                        ) {
-                            Text(
-                                "$name | $userName | " +
-                                    if (isActive) "Active" else "Inactive"
-                            )
-                        }
-                    }
-                } else if (users.isNotBlank()) {
-                    Text(users)
-                }
-
-                Divider()
-
-                Text(
-                    if (selectedId == 0) "Create New User"
-                    else "Edit User #$selectedId",
-                    style = MaterialTheme.typography.titleMedium
-                )
-
-                OutlinedTextField(
-                    value = username,
-                    onValueChange = { username = it },
-                    label = { Text("Username") },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = selectedId == 0
-                )
-
-                OutlinedTextField(
-                    value = displayName,
-                    onValueChange = { displayName = it },
-                    label = { Text("Display Name") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = {
-                        Text(
-                            if (selectedId == 0) "Password"
-                            else "New Password (optional)"
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (selectedId != 0) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text("User Active")
-
-                        Switch(
-                            checked = active,
-                            onCheckedChange = { active = it }
-                        )
-                    }
-                }
-
-                Button(
-                    enabled = !loading,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { saveUser() }
-                ) {
-                    Text(
-                        if (selectedId == 0) "Create User"
-                        else "Update User"
-                    )
-                }
-
-                if (selectedId != 0) {
-                    Button(
-                        enabled = !loading,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error
-                        ),
-                        onClick = { deleteDialog = true }
-                    ) {
-                        Text("Delete User")
-                    }
-
-                    Button(
-                        enabled = !loading,
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = {
-                            selectedId = 0
-                            username = ""
-                            displayName = ""
-                            password = ""
-                            active = true
-                            status = "নতুন User তৈরি করতে পারবেন"
-                        }
-                    ) {
-                        Text("Cancel Edit")
-                    }
-                }
-
-                Divider()
-
-                // CONTENT EDITOR
-                Text(
-                    "CONTENT EDITOR",
-                    style = MaterialTheme.typography.titleMedium
-                )
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    listOf("design", "content", "menu").forEach { item ->
-                        FilterChip(
-                            selected = section == item,
-                            onClick = {
-                                section = item
-                                publishedJson = "{}"
-                            },
-                            label = { Text(item) }
-                        )
-                    }
-                }
-
-                Button(
-                    enabled = !loading,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { loadPublished() }
-                ) {
-                    Text("Load Published Data")
-                }
-
-                OutlinedTextField(
-                    value = publishedJson,
-                    onValueChange = { publishedJson = it },
-                    label = { Text("$section JSON Data") },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 180.dp),
-                    minLines = 6
-                )
-
-                Button(
-                    enabled = !loading,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { savePublished() }
-                ) {
-                    Text("Publish Data")
-                }
-
-                Divider()
-
-                Button(
-                    enabled = !loading,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = {
-                        adminVerified = false
-                        adminKey = ""
-                        users = ""
-                        selectedId = 0
-                        username = ""
-                        displayName = ""
-                        password = ""
-                        publishedJson = "{}"
-                        status = "Admin Login করুন"
-                    }
-                ) {
-                    Text("Logout")
+                val parsed = JSONTokener(editor).nextValue()
+                if (parsed !is JSONObject && parsed !is org.json.JSONArray)
+                    throw Exception("JSON Object অথবা Array দিন")
+                JSONObject().put("_wrapped", parsed).let {
+                    // Published API expects data as a JSON object or array.
+                    it.opt("_wrapped")
                 }
             }
-
-            if (loading) {
-                CircularProgressIndicator()
-            }
-
-            Text(status)
+            val body = JSONObject().put("key", section).put("data", data).toString()
+            runApi("/api/admin/published-data", "PUT", body,
+                "$section তথ্য Publish হয়েছে") { loadSection() }
+        } catch (e: Exception) {
+            status = "তথ্য/JSON ভুল: ${e.message}"
         }
+    }
 
-        if (deleteDialog) {
-            AlertDialog(
-                onDismissRequest = {
-                    deleteDialog = false
-                },
-                title = {
-                    Text("Delete User?")
-                },
-                text = {
-                    Text("এই User-কে স্থায়ীভাবে Delete করতে চাও?")
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            deleteDialog = false
-                            deleteUser()
-                        }
-                    ) {
-                        Text("Delete")
-                    }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = {
-                            deleteDialog = false
-                        }
-                    ) {
-                        Text("Cancel")
-                    }
-                }
+    fun saveUser() {
+        if (displayName.isBlank()) { status = "Display Name লিখুন"; return }
+        if (selectedId == 0) {
+            if (username.isBlank() || password.length < 8) {
+                status = "Username ও কমপক্ষে ৮ অক্ষরের Password দিন"; return
+            }
+            val body = JSONObject().put("username", username.trim())
+                .put("display_name", displayName.trim()).put("password", password).toString()
+            runApi("/api/admin/users", "POST", body, "নতুন User তৈরি হয়েছে") {
+                selectedId = 0; username = ""; displayName = ""; password = ""; loadUsers()
+            }
+        } else {
+            val body = JSONObject().put("id", selectedId)
+                .put("display_name", displayName.trim())
+                .put("active", if (active) 1 else 0)
+                .apply { if (password.isNotBlank()) put("password", password) }.toString()
+            runApi("/api/admin/users", "PATCH", body, "User আপডেট হয়েছে") {
+                password = ""; loadUsers()
+            }
+        }
+    }
+
+    fun deleteUser() {
+        val body = JSONObject().put("id", selectedId).toString()
+        runApi("/api/admin/users", "DELETE", body, "User Delete হয়েছে") {
+            selectedId = 0; username = ""; displayName = ""; password = ""; loadUsers()
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("AV Aviation Generator", style = MaterialTheme.typography.headlineSmall)
+        Text("Admin Control Panel", style = MaterialTheme.typography.titleMedium)
+
+        if (!loggedIn) {
+            OutlinedTextField(
+                value = adminKey, onValueChange = { adminKey = it },
+                label = { Text("Generator Admin Key") }, singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth()
             )
+            Button(
+                enabled = !loading && adminKey.isNotBlank(),
+                onClick = {
+                    val entered = adminKey.trim()
+                    loading = true
+                    thread {
+                        try {
+                            val result = api("/api/admin/check", "POST", "{}", entered)
+                            if (!JSONObject(result).optBoolean("success")) throw Exception("Access denied")
+                            activity.runOnUiThread {
+                                adminKey = entered; loggedIn = true
+                                loading = false; status = "Admin Login সফল হয়েছে"
+                            }
+                        } catch (e: Exception) {
+                            activity.runOnUiThread { loading = false; status = "Login Error: ${e.message}" }
+                        }
+                    }
+                }, modifier = Modifier.fillMaxWidth()
+            ) { Text("Admin Login") }
+        } else {
+            Text("USER MANAGEMENT", style = MaterialTheme.typography.titleMedium)
+            OutlinedTextField(
+                value = search, onValueChange = { search = it },
+                label = { Text("Username বা নাম দিয়ে Search") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { loadUsers() }, enabled = !loading) { Text("Search / Load Users") }
+                OutlinedButton(onClick = {
+                    selectedId = 0; username = ""; displayName = ""; password = ""; active = true
+                }) { Text("New User") }
+            }
+
+            val arr = remember(usersRaw) {
+                try { JSONObject(usersRaw).optJSONArray("users") } catch (_: Exception) { null }
+            }
+            if (arr != null) {
+                Text("মোট User: ${arr.length()}")
+                for (i in 0 until arr.length()) {
+                    val u = arr.optJSONObject(i) ?: continue
+                    val id = u.optInt("id")
+                    val nm = u.optString("display_name")
+                    val un = u.optString("username")
+                    val on = u.optInt("active") == 1
+                    OutlinedButton(
+                        onClick = {
+                            selectedId = id; username = un; displayName = nm
+                            active = on; password = ""; status = "User নির্বাচিত"
+                        }, modifier = Modifier.fillMaxWidth()
+                    ) { Text("#$id  $nm ($un) - ${if (on) "Active" else "Inactive"}") }
+                }
+            } else if (usersRaw.isNotBlank()) Text(usersRaw)
+
+            Text(if (selectedId == 0) "Create User" else "Edit User #$selectedId",
+                style = MaterialTheme.typography.titleSmall)
+            OutlinedTextField(
+                value = username, onValueChange = { username = it }, label = { Text("Username") },
+                enabled = selectedId == 0, modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = displayName, onValueChange = { displayName = it },
+                label = { Text("Display Name") }, modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = password, onValueChange = { password = it },
+                label = { Text(if (selectedId == 0) "Password (minimum 8)" else "New Password (optional)") },
+                visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth()
+            )
+            if (selectedId != 0) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("User Active")
+                    Spacer(Modifier.width(12.dp))
+                    Switch(checked = active, onCheckedChange = { active = it })
+                }
+            }
+            Button(onClick = { saveUser() }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
+                Text(if (selectedId == 0) "Create User" else "Update User")
+            }
+            if (selectedId != 0) {
+                OutlinedButton(onClick = { confirmDelete = true }, enabled = !loading,
+                    modifier = Modifier.fillMaxWidth()) { Text("Delete User") }
+            }
+
+            HorizontalDivider()
+            Text("APP CONTENT & DESIGN EDITOR", style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("design", "content", "menu").forEach { key ->
+                    FilterChip(selected = section == key, onClick = {
+                        section = key; editor = "{}"; status = "$key নির্বাচন হয়েছে; Load Data চাপুন"
+                    }, label = { Text(key.uppercase()) })
+                }
+            }
+            Button(onClick = { loadSection() }, enabled = !loading,
+                modifier = Modifier.fillMaxWidth()) { Text("Load $section Data") }
+
+            if (section == "design") {
+                Text("ডিজাইন সেটিংস (Worker API-তে অনুমোদিত ফিল্ড)")
+                OutlinedTextField(designName, { designName = it }, label = { Text("App Name") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(primaryColor, { primaryColor = it }, label = { Text("Primary Color (#RRGGBB)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(secondaryColor, { secondaryColor = it }, label = { Text("Secondary Color") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(backgroundColor, { backgroundColor = it }, label = { Text("Background Color") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(textColor, { textColor = it }, label = { Text("Text Color") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(fontFamily, { fontFamily = it }, label = { Text("Font Family") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(fontSize, { fontSize = it }, label = { Text("Font Size") }, modifier = Modifier.fillMaxWidth())
+            }
+
+            Text(if (section == "content") "সব Content JSON" else if (section == "menu") "Menu JSON" else "অতিরিক্ত Design JSON")
+            OutlinedTextField(
+                value = editor, onValueChange = { editor = it },
+                label = { Text("$section JSON") }, minLines = 10,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp)
+            )
+            Button(onClick = { publishSection() }, enabled = !loading,
+                modifier = Modifier.fillMaxWidth()) { Text("Publish $section") }
+
+            HorizontalDivider()
+            OutlinedButton(onClick = {
+                loggedIn = false; adminKey = ""; usersRaw = ""; editor = "{}"
+                selectedId = 0; status = "Logout হয়েছে"
+            }, modifier = Modifier.fillMaxWidth()) { Text("Logout") }
         }
+
+        if (loading) CircularProgressIndicator()
+        Text(status, style = MaterialTheme.typography.bodyMedium)
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("User Delete করবেন?") },
+            text = { Text("এই User এবং তার Login Session মুছে যাবে।") },
+            confirmButton = {
+                TextButton(onClick = { confirmDelete = false; deleteUser() }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
+            }
+        )
     }
 }
