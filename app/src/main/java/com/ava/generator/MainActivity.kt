@@ -372,6 +372,19 @@ fun GeneratorScreen() {
                                         put("profile_title", "Profile")
                                         put("profile_display_name", "Display name")
                                         put("profile_username", "Username")
+                                        put("profile_id_number", "ID Number")
+                                        put("profile_details_heading", "Personal Information")
+                                        put("profile_view_digital_id", "View Digital ID")
+                                        put("profile_digital_id", "Digital ID")
+                                        put("profile_digital_id_missing", "Digital ID image has not been added.")
+                                    }
+                                    if (!root.has("profile")) {
+                                        root.put("profile", JSONObject()
+                                            .put("name", "")
+                                            .put("id_number", "")
+                                            .put("profile_image_url", "")
+                                            .put("digital_id_image_url", "")
+                                            .put("details", JSONObject()))
                                     }
                                     val keys = defaults.keys()
                                     while (keys.hasNext()) {
