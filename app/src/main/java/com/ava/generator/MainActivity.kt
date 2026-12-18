@@ -1036,6 +1036,43 @@ fun GeneratorScreen() {
                         OutlinedButton(onClick = { uploadTarget = "profile"; imagePicker.launch("image/*") }, enabled = !uploadBusy) { Text("ফোন থেকে Profile ছবি Upload") }
                         if (profileEditor.optString("profile_image_url").isNotBlank()) AsyncImage(model = profileEditor.optString("profile_image_url"), contentDescription = "Profile photo preview", modifier = Modifier.size(104.dp))
                         Text("Digital ID কার্ড Profile Name, ID Number, Profile Photo এবং Resident ID তথ্য থেকে স্বয়ংক্রিয়ভাবে তৈরি হবে। আলাদা কার্ডের ছবি Upload করতে হবে না।", style = MaterialTheme.typography.bodySmall)
+                        Text("PROFILE PAGE DESIGN / تصميم صفحة الملف الشخصي", style = MaterialTheme.typography.titleSmall)
+                        Text("Profile, Passport, Resident ID ও Digital ID Card-এর রং ও প্রদর্শন নিয়ন্ত্রণ করুন।", style = MaterialTheme.typography.bodySmall)
+                        val profileSettings = try { JSONObject(editor).optJSONObject("profile_settings") ?: JSONObject() } catch (_: Exception) { JSONObject() }
+                        listOf(
+                            "background_color" to "Profile page background HEX",
+                            "profile_card_color" to "Profile header card HEX",
+                            "document_card_color" to "Passport / Resident ID card HEX",
+                            "document_header_color" to "Document card header HEX",
+                            "digital_id_color" to "Digital ID card HEX"
+                        ).forEach { (key, label) ->
+                            OutlinedTextField(
+                                value = profileSettings.optString(key),
+                                onValueChange = { value ->
+                                    val root = JSONObject(editor)
+                                    val settings = root.optJSONObject("profile_settings") ?: JSONObject()
+                                    settings.put(key, value.trim()); root.put("profile_settings", settings)
+                                    editor = root.toString(2)
+                                },
+                                label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        listOf(
+                            "show_passport" to "Show Passport Card",
+                            "show_resident_id" to "Show Resident ID Card",
+                            "show_digital_id" to "Show Digital ID Card",
+                            "show_profile_details" to "Show Personal Information"
+                        ).forEach { (key, label) ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = profileSettings.optBoolean(key, true), onCheckedChange = { checked ->
+                                    val root = JSONObject(editor)
+                                    val settings = root.optJSONObject("profile_settings") ?: JSONObject()
+                                    settings.put(key, checked); root.put("profile_settings", settings)
+                                    editor = root.toString(2)
+                                })
+                                Text(label)
+                            }
+                        }
                         Text("COMPANY DETAILS / بيانات الشركة", style = MaterialTheme.typography.titleSmall)
                         val companyEditor = try { JSONObject(editor).optJSONObject("company") ?: JSONObject() } catch (_: Exception) { JSONObject() }
                         OutlinedTextField(companyEditor.optString("name_en"), { updateCompanyField("name_en", it) }, label = { Text("Company Name (English)") }, modifier = Modifier.fillMaxWidth())
