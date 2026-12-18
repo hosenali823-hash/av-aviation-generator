@@ -40,12 +40,63 @@ fun GeneratorScreen() {
     val baseUrl =
         "https://av-aviation-generator.hosenali823.workers.dev"
 
-    fun request(
-        path: String,
-        method: String = "GET",
-        body: String? = null,
-        admin: String? = null
-    ): String {
+    
+fun request(
+    path: String,
+    method: String = "GET",
+    body: String? = null,
+    admin: String? = null,
+    buildKey: String? = null
+): String {
+    val connection = URL(
+        "https://av-aviation-generator.hosenali823.workers.dev$path"
+    ).openConnection() as HttpURLConnection
+
+    try {
+        connection.requestMethod = method
+        connection.connectTimeout = 15000
+        connection.readTimeout = 15000
+        connection.doInput = true
+
+        connection.setRequestProperty(
+            "Content-Type", "application/json"
+        )
+
+        if (admin != null) {
+            connection.setRequestProperty(
+                "X-Generator-Admin-Key", admin
+            )
+        }
+
+        if (buildKey != null) {
+            connection.setRequestProperty(
+                "X-Generator-Key", buildKey
+            )
+        }
+
+        if (body != null) {
+            connection.doOutput = true
+            connection.outputStream.use {
+                it.write(body.toByteArray(Charsets.UTF_8))
+            }
+        }
+
+        val responseCode = connection.responseCode
+        val stream = if (responseCode in 200..299) {
+            connection.inputStream
+        } else {
+            connection.errorStream
+        }
+
+        return stream?.bufferedReader()?.use {
+            it.readText()
+        } ?: "HTTP Error: $responseCode"
+
+    } finally {
+        connection.disconnect()
+    }
+}
+
         val connection =
             URL(baseUrl + path).openConnection() as HttpURLConnection
 
