@@ -1,5 +1,6 @@
 package com.ava.generator
 
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -8,10 +9,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.net.HttpURLConnection
@@ -27,6 +32,17 @@ class MainActivity : ComponentActivity() {
         setContent { MaterialTheme { GeneratorScreen() } }
     }
 }
+
+private fun prettyJson(raw: String): String {
+    return when (val parsed = JSONTokener(raw).nextValue()) {
+        is JSONObject -> parsed.toString(2)
+        is JSONArray -> parsed.toString(2)
+        else -> throw IllegalArgumentException("JSON Object অথবা Array দিন")
+    }
+}
+
+private fun safeColor(value: String, fallback: Color): Color =
+    try { Color(AndroidColor.parseColor(value.trim())) } catch (_: Exception) { fallback }
 
 @Composable
 fun GeneratorScreen() {
@@ -47,20 +63,25 @@ fun GeneratorScreen() {
 
     var section by remember { mutableStateOf("design") }
     var editor by remember { mutableStateOf("{}") }
+    var lastLoaded by remember { mutableStateOf("{}") }
     var designName by remember { mutableStateOf("") }
     var primaryColor by remember { mutableStateOf("#1565C0") }
     var secondaryColor by remember { mutableStateOf("#0D47A1") }
     var backgroundColor by remember { mutableStateOf("#FFFFFF") }
+    var surfaceColor by remember { mutableStateOf("#FFFFFF") }
     var textColor by remember { mutableStateOf("#202124") }
     var fontFamily by remember { mutableStateOf("default") }
     var fontSize by remember { mutableStateOf("14") }
+    var logoAsset by remember { mutableStateOf("") }
+    var iconAsset by remember { mutableStateOf("") }
 
     fun api(path: String, method: String = "GET", body: String? = null, key: String = adminKey): String {
-        val conn = (URL(API_BASE + path).openConnection() as HttpURLConnection)
+        val conn = URL(API_BASE + path).openConnection() as HttpURLConnection
         try {
             conn.requestMethod = method
             conn.connectTimeout = 15000
             conn.readTimeout = 25000
+            conn.setRequestProperty("Accept", "application/json")
             conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             if (key.isNotBlank()) conn.setRequestProperty("X-Generator-Admin-Key", key)
             if (body != null) {
@@ -72,22 +93,25 @@ fun GeneratorScreen() {
             val response = stream?.bufferedReader()?.use { it.readText() } ?: ""
             if (code !in 200..299) throw Exception("HTTP $code: $response")
             return response
-        } finally {
-            conn.disconnect()
-        }
+        } finally { conn.disconnect() }
     }
 
     fun runApi(path: String, method: String = "GET", body: String? = null,
                success: String, done: (String) -> Unit = {}) {
+        if (loading) return
         loading = true
         status = "অনুগ্রহ করে অপেক্ষা করুন..."
         thread {
             try {
                 val result = api(path, method, body)
                 activity.runOnUiThread {
-                    done(result)
-                    status = success
                     loading = false
+                    try {
+                        done(result)
+                        if (!loading) status = success
+                    } catch (e: Exception) {
+                        status = "তথ্য পড়তে সমস্যা: ${e.message}"
+                    }
                 }
             } catch (e: Exception) {
                 activity.runOnUiThread {
@@ -101,52 +125,59 @@ fun GeneratorScreen() {
     fun loadUsers() {
         val q = URLEncoder.encode(search.trim(), "UTF-8")
         val suffix = if (q.isBlank()) "" else "?search=$q"
-        runApi("/api/admin/users$suffix", success = "ব্যবহারকারীর তালিকা লোড হয়েছে") {
-            usersRaw = it
-        }
+        runApi("/api/admin/users$suffix", success = "ব্যবহারকারীর তালিকা লোড হয়েছে") { usersRaw = it }
     }
 
     fun loadSection() {
         runApi("/api/admin/published-data?key=$section", success = "$section তথ্য লোড হয়েছে") {
             val root = JSONObject(it)
-            val data = root.optJSONObject("data") ?: JSONObject()
-            editor = data.toString(2)
-            if (section == "design") {
+            val data = root.opt("data") ?: JSONObject()
+            editor = when (data) {
+                is JSONObject -> data.toString(2)
+                is JSONArray -> data.toString(2)
+                else -> JSONObject().toString(2)
+            }
+            lastLoaded = editor
+            if (section == "design" && data is JSONObject) {
                 designName = data.optString("app_name", "")
                 primaryColor = data.optString("primary_color", "#1565C0")
                 secondaryColor = data.optString("secondary_color", "#0D47A1")
                 backgroundColor = data.optString("background_color", "#FFFFFF")
+                surfaceColor = data.optString("surface_color", "#FFFFFF")
                 textColor = data.optString("text_color", "#202124")
                 fontFamily = data.optString("font_family", "default")
                 fontSize = data.optString("font_size", "14")
+                logoAsset = data.optString("logo_asset", "")
+                iconAsset = data.optString("icon_asset", "")
             }
         }
     }
 
     fun publishSection() {
         try {
-            val data = if (section == "design") {
+            val data: Any = if (section == "design") {
                 JSONObject(editor).apply {
                     put("app_name", designName.trim())
                     put("primary_color", primaryColor.trim())
                     put("secondary_color", secondaryColor.trim())
                     put("background_color", backgroundColor.trim())
+                    put("surface_color", surfaceColor.trim())
                     put("text_color", textColor.trim())
                     put("font_family", fontFamily.trim())
                     put("font_size", fontSize.trim())
+                    put("logo_asset", logoAsset.trim())
+                    put("icon_asset", iconAsset.trim())
                 }
             } else {
                 val parsed = JSONTokener(editor).nextValue()
-                if (parsed !is JSONObject && parsed !is org.json.JSONArray)
-                    throw Exception("JSON Object অথবা Array দিন")
-                JSONObject().put("_wrapped", parsed).let {
-                    // Published API expects data as a JSON object or array.
-                    it.opt("_wrapped")
-                }
+                if (parsed !is JSONObject && parsed !is JSONArray)
+                    throw IllegalArgumentException("JSON Object অথবা Array দিন")
+                parsed
             }
             val body = JSONObject().put("key", section).put("data", data).toString()
-            runApi("/api/admin/published-data", "PUT", body,
-                "$section তথ্য Publish হয়েছে") { loadSection() }
+            runApi("/api/admin/published-data", "PUT", body, "$section তথ্য Publish হয়েছে") {
+                lastLoaded = editor
+            }
         } catch (e: Exception) {
             status = "তথ্য/JSON ভুল: ${e.message}"
         }
@@ -182,10 +213,10 @@ fun GeneratorScreen() {
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("AV Aviation Generator", style = MaterialTheme.typography.headlineSmall)
+        Text("AV Aviation Generator", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Admin Control Panel", style = MaterialTheme.typography.titleMedium)
 
         if (!loggedIn) {
@@ -215,109 +246,133 @@ fun GeneratorScreen() {
                 }, modifier = Modifier.fillMaxWidth()
             ) { Text("Admin Login") }
         } else {
-            Text("USER MANAGEMENT", style = MaterialTheme.typography.titleMedium)
-            OutlinedTextField(
-                value = search, onValueChange = { search = it },
-                label = { Text("Username বা নাম দিয়ে Search") },
-                modifier = Modifier.fillMaxWidth()
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { loadUsers() }, enabled = !loading) { Text("Search / Load Users") }
-                OutlinedButton(onClick = {
-                    selectedId = 0; username = ""; displayName = ""; password = ""; active = true
-                }) { Text("New User") }
-            }
-
-            val arr = remember(usersRaw) {
-                try { JSONObject(usersRaw).optJSONArray("users") } catch (_: Exception) { null }
-            }
-            if (arr != null) {
-                Text("মোট User: ${arr.length()}")
-                for (i in 0 until arr.length()) {
-                    val u = arr.optJSONObject(i) ?: continue
-                    val id = u.optInt("id")
-                    val nm = u.optString("display_name")
-                    val un = u.optString("username")
-                    val on = u.optInt("active") == 1
-                    OutlinedButton(
-                        onClick = {
-                            selectedId = id; username = un; displayName = nm
-                            active = on; password = ""; status = "User নির্বাচিত"
-                        }, modifier = Modifier.fillMaxWidth()
-                    ) { Text("#$id  $nm ($un) - ${if (on) "Active" else "Inactive"}") }
-                }
-            } else if (usersRaw.isNotBlank()) Text(usersRaw)
-
-            Text(if (selectedId == 0) "Create User" else "Edit User #$selectedId",
-                style = MaterialTheme.typography.titleSmall)
-            OutlinedTextField(
-                value = username, onValueChange = { username = it }, label = { Text("Username") },
-                enabled = selectedId == 0, modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = displayName, onValueChange = { displayName = it },
-                label = { Text("Display Name") }, modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = password, onValueChange = { password = it },
-                label = { Text(if (selectedId == 0) "Password (minimum 8)" else "New Password (optional)") },
-                visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth()
-            )
-            if (selectedId != 0) {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text("User Active")
-                    Spacer(Modifier.width(12.dp))
-                    Switch(checked = active, onCheckedChange = { active = it })
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("USER MANAGEMENT", style = MaterialTheme.typography.titleMedium)
+                    OutlinedTextField(search, { search = it }, label = { Text("Username বা নাম দিয়ে Search") }, modifier = Modifier.fillMaxWidth())
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { loadUsers() }, enabled = !loading) { Text("Search / Load") }
+                        OutlinedButton(onClick = {
+                            selectedId = 0; username = ""; displayName = ""; password = ""; active = true
+                        }) { Text("New User") }
+                    }
+                    val arr = remember(usersRaw) {
+                        try { JSONObject(usersRaw).optJSONArray("users") } catch (_: Exception) { null }
+                    }
+                    if (arr != null) {
+                        Text("মোট User: ${arr.length()}")
+                        for (i in 0 until arr.length()) {
+                            val u = arr.optJSONObject(i) ?: continue
+                            val id = u.optInt("id")
+                            val nm = u.optString("display_name")
+                            val un = u.optString("username")
+                            val on = u.optInt("active") == 1
+                            OutlinedButton(onClick = {
+                                selectedId = id; username = un; displayName = nm
+                                active = on; password = ""; status = "User নির্বাচিত"
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text("#$id  $nm ($un) - ${if (on) "Active" else "Inactive"}")
+                            }
+                        }
+                    } else if (usersRaw.isNotBlank()) Text(usersRaw)
+                    Text(if (selectedId == 0) "Create User" else "Edit User #$selectedId", style = MaterialTheme.typography.titleSmall)
+                    OutlinedTextField(username, { username = it }, label = { Text("Username") }, enabled = selectedId == 0, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(displayName, { displayName = it }, label = { Text("Display Name") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(password, { password = it },
+                        label = { Text(if (selectedId == 0) "Password (minimum 8)" else "New Password (optional)") },
+                        visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                    if (selectedId != 0) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("User Active")
+                            Spacer(Modifier.width(12.dp))
+                            Switch(checked = active, onCheckedChange = { active = it })
+                        }
+                    }
+                    Button(onClick = { saveUser() }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (selectedId == 0) "Create User" else "Update User")
+                    }
+                    if (selectedId != 0) OutlinedButton(
+                        onClick = { confirmDelete = true }, enabled = !loading, modifier = Modifier.fillMaxWidth()
+                    ) { Text("Delete User") }
                 }
             }
-            Button(onClick = { saveUser() }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
-                Text(if (selectedId == 0) "Create User" else "Update User")
-            }
-            if (selectedId != 0) {
-                OutlinedButton(onClick = { confirmDelete = true }, enabled = !loading,
-                    modifier = Modifier.fillMaxWidth()) { Text("Delete User") }
-            }
 
-            HorizontalDivider()
-            Text("APP CONTENT & DESIGN EDITOR", style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("design", "content", "menu").forEach { key ->
-                    FilterChip(selected = section == key, onClick = {
-                        section = key; editor = "{}"; status = "$key নির্বাচন হয়েছে; Load Data চাপুন"
-                    }, label = { Text(key.uppercase()) })
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("APP CONTENT & DESIGN EDITOR", style = MaterialTheme.typography.titleMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("design", "content", "menu").forEach { key ->
+                            FilterChip(selected = section == key, onClick = {
+                                section = key; editor = "{}"; lastLoaded = "{}"
+                                status = "$key নির্বাচন হয়েছে; Load Data চাপুন"
+                            }, label = { Text(key.uppercase()) })
+                        }
+                    }
+                    Button(onClick = { loadSection() }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
+                        Text("Load $section Data")
+                    }
+
+                    if (section == "design") {
+                        Text("ডিজাইন সেটিংস", style = MaterialTheme.typography.titleSmall)
+                        OutlinedTextField(designName, { designName = it }, label = { Text("App Name") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(primaryColor, { primaryColor = it }, label = { Text("Primary Color (#RRGGBB)") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(secondaryColor, { secondaryColor = it }, label = { Text("Secondary Color") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(backgroundColor, { backgroundColor = it }, label = { Text("Background Color") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(surfaceColor, { surfaceColor = it }, label = { Text("Surface Color") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(textColor, { textColor = it }, label = { Text("Text Color") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(fontFamily, { fontFamily = it }, label = { Text("Font Family") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(fontSize, { fontSize = it }, label = { Text("Font Size") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(logoAsset, { logoAsset = it }, label = { Text("Logo Asset / URL") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(iconAsset, { iconAsset = it }, label = { Text("Icon Asset / URL") }, modifier = Modifier.fillMaxWidth())
+
+                        Card(colors = CardDefaults.cardColors(containerColor = safeColor(backgroundColor, Color.White))) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("LIVE DESIGN PREVIEW", color = safeColor(textColor, Color.Black), fontWeight = FontWeight.Bold)
+                                Text(if (designName.isBlank()) "Your App Name" else designName,
+                                    color = safeColor(textColor, Color.Black), style = MaterialTheme.typography.titleLarge)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = {}, colors = ButtonDefaults.buttonColors(containerColor = safeColor(primaryColor, Color(0xFF1565C0)))) {
+                                        Text("Primary")
+                                    }
+                                    Button(onClick = {}, colors = ButtonDefaults.buttonColors(containerColor = safeColor(secondaryColor, Color(0xFF0D47A1)))) {
+                                        Text("Secondary")
+                                    }
+                                }
+                                Text("এটি শুধু রঙ ও নামের Preview; মূল অ্যাপে প্রয়োগ App integration-এর উপর নির্ভরশীল।",
+                                    color = safeColor(textColor, Color.Black), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+
+                    Text(if (section == "content") "Content JSON (Object অথবা Array)" else if (section == "menu") "Menu JSON (Object অথবা Array)" else "অতিরিক্ত Design JSON")
+                    OutlinedTextField(
+                        value = editor, onValueChange = { editor = it },
+                        label = { Text("$section JSON") }, minLines = 10,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp)
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = {
+                            try { editor = prettyJson(editor); status = "JSON সঠিকভাবে Format হয়েছে" }
+                            catch (e: Exception) { status = "JSON ভুল: ${e.message}" }
+                        }, modifier = Modifier.weight(1f)) { Text("Format / Validate") }
+                        OutlinedButton(onClick = {
+                            editor = lastLoaded
+                            status = "সর্বশেষ Load করা JSON ফিরিয়ে আনা হয়েছে"
+                        }, enabled = !loading, modifier = Modifier.weight(1f)) { Text("Undo JSON") }
+                    }
+                    Button(onClick = { publishSection() }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
+                        Text("Publish $section")
+                    }
                 }
             }
-            Button(onClick = { loadSection() }, enabled = !loading,
-                modifier = Modifier.fillMaxWidth()) { Text("Load $section Data") }
 
-            if (section == "design") {
-                Text("ডিজাইন সেটিংস (Worker API-তে অনুমোদিত ফিল্ড)")
-                OutlinedTextField(designName, { designName = it }, label = { Text("App Name") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(primaryColor, { primaryColor = it }, label = { Text("Primary Color (#RRGGBB)") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(secondaryColor, { secondaryColor = it }, label = { Text("Secondary Color") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(backgroundColor, { backgroundColor = it }, label = { Text("Background Color") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(textColor, { textColor = it }, label = { Text("Text Color") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(fontFamily, { fontFamily = it }, label = { Text("Font Family") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(fontSize, { fontSize = it }, label = { Text("Font Size") }, modifier = Modifier.fillMaxWidth())
-            }
-
-            Text(if (section == "content") "সব Content JSON" else if (section == "menu") "Menu JSON" else "অতিরিক্ত Design JSON")
-            OutlinedTextField(
-                value = editor, onValueChange = { editor = it },
-                label = { Text("$section JSON") }, minLines = 10,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp)
-            )
-            Button(onClick = { publishSection() }, enabled = !loading,
-                modifier = Modifier.fillMaxWidth()) { Text("Publish $section") }
-
-            HorizontalDivider()
             OutlinedButton(onClick = {
-                loggedIn = false; adminKey = ""; usersRaw = ""; editor = "{}"
+                loggedIn = false; adminKey = ""; usersRaw = ""; editor = "{}"; lastLoaded = "{}"
                 selectedId = 0; status = "Logout হয়েছে"
             }, modifier = Modifier.fillMaxWidth()) { Text("Logout") }
         }
 
-        if (loading) CircularProgressIndicator()
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         Text(status, style = MaterialTheme.typography.bodyMedium)
     }
 
