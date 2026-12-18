@@ -344,6 +344,52 @@ fun GeneratorScreen() {
                         }
                     }
 
+                    if (section == "content") {
+                        OutlinedButton(
+                            onClick = {
+                                try {
+                                    val root = JSONObject(editor)
+                                    val ui = root.optJSONObject("ui") ?: JSONObject()
+                                    val defaults = JSONObject().apply {
+                                        put("nav_home", "Home")
+                                        put("nav_services", "Services")
+                                        put("nav_updates", "Updates")
+                                        put("nav_profile", "Profile")
+                                        put("header_tagline", "AVIATION SERVICES")
+                                        put("header_welcome", "Welcome")
+                                        put("header_workspace_description", "Your aviation service workspace")
+                                        put("refresh_accessibility", "Refresh published data")
+                                        put("logout_accessibility", "Sign out")
+                                        put("home_welcome_prefix", "Welcome to")
+                                        put("home_welcome_description", "Access your available aviation services in one place.")
+                                        put("home_services_heading", "Quick services")
+                                        put("home_updates_heading", "Published information")
+                                        put("services_title", "Services")
+                                        put("services_empty_title", "No services published")
+                                        put("services_empty", "Add menu items in Generator and publish them.")
+                                        put("updates_title", "Published information")
+                                        put("updates_empty", "No published items yet. Add content in Generator.")
+                                        put("profile_title", "Profile")
+                                        put("profile_display_name", "Display name")
+                                        put("profile_username", "Username")
+                                    }
+                                    val keys = defaults.keys()
+                                    while (keys.hasNext()) {
+                                        val key = keys.next()
+                                        if (!ui.has(key)) ui.put(key, defaults.get(key))
+                                    }
+                                    root.put("ui", ui)
+                                    editor = root.toString(2)
+                                    status = "Editable UI text fields যোগ হয়েছে। নিজের মতো পরিবর্তন করে Publish করুন।"
+                                } catch (e: Exception) {
+                                    status = "Content JSON অবশ্যই Object হতে হবে: ${e.message}"
+                                }
+                            },
+                            enabled = !loading,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Add Editable UI Text Fields") }
+                    }
+
                     Text(if (section == "content") "Content JSON (Object অথবা Array)" else if (section == "menu") "Menu JSON (Object অথবা Array)" else "অতিরিক্ত Design JSON")
                     OutlinedTextField(
                         value = editor, onValueChange = { editor = it },
