@@ -32,96 +32,52 @@ fun GeneratorScreen() {
 
     var adminKey by remember { mutableStateOf("") }
     var adminVerified by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("Generator Admin Key দিয়ে প্রবেশ করুন") }
+    var status by remember {
+        mutableStateOf("Generator Admin Key দিয়ে প্রবেশ করুন")
+    }
     var users by remember { mutableStateOf("") }
     var publishedData by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
 
     val baseUrl =
         "https://av-aviation-generator.hosenali823.workers.dev"
-    
 
-fun request(
-    path: String,
-    method: String = "GET",
-    body: String? = null,
-    admin: String? = null,
-    buildKey: String? = null
-): String {
-    val connection = URL(
-        "https://av-aviation-generator.hosenali823.workers.dev$path"
-    ).openConnection() as HttpURLConnection
-
-    try {
-        connection.requestMethod = method
-        connection.connectTimeout = 15000
-        connection.readTimeout = 15000
-        connection.doInput = true
-
-        connection.setRequestProperty(
-            "Content-Type", "application/json"
-        )
-
-        if (admin != null) {
-            connection.setRequestProperty(
-                "X-Generator-Admin-Key", admin
-            )
-        }
-
-        if (buildKey != null) {
-            connection.setRequestProperty(
-                "X-Generator-Key", buildKey
-            )
-        }
-
-        if (body != null) {
-            connection.doOutput = true
-            connection.outputStream.use {
-                it.write(body.toByteArray(Charsets.UTF_8))
-            }
-        }
-
-        val responseCode = connection.responseCode
-        val stream = if (responseCode in 200..299) {
-            connection.inputStream
-        } else {
-            connection.errorStream
-        }
-
-        return stream?.bufferedReader()?.use {
-            it.readText()
-        } ?: "HTTP Error: $responseCode"
-
-    } finally {
-        connection.disconnect()
-    }
-}
-
+    fun request(
+        path: String,
+        method: String = "GET",
+        body: String? = null,
+        admin: String? = null
+    ): String {
         val connection =
             URL(baseUrl + path).openConnection() as HttpURLConnection
 
         try {
             connection.requestMethod = method
-            connection.connectTimeout = 20000
-            connection.readTimeout = 30000
+            connection.connectTimeout = 15000
+            connection.readTimeout = 20000
+            connection.doInput = true
+
+            connection.setRequestProperty(
+                "Content-Type",
+                "application/json"
+            )
+
+            if (admin != null) {
+                connection.setRequestProperty(
+                    "X-Generator-Admin-Key",
+                    admin
+                )
+            }
 
             if (body != null) {
-                connection.setRequestProperty(
-                    "Content-Type", "application/json"
-                )
                 connection.doOutput = true
                 connection.outputStream.use {
                     it.write(body.toByteArray(Charsets.UTF_8))
                 }
             }
 
-            if (admin != null) {
-                connection.setRequestProperty(
-                    "X-Generator-Admin-Key", admin
-                )
-            }
-
             val code = connection.responseCode
+
             val stream = if (code in 200..299) {
                 connection.inputStream
             } else {
@@ -137,6 +93,7 @@ fun request(
             }
 
             return response
+
         } finally {
             connection.disconnect()
         }
@@ -156,6 +113,7 @@ fun request(
             )
 
             if (!adminVerified) {
+
                 OutlinedTextField(
                     value = adminKey,
                     onValueChange = { adminKey = it },
@@ -166,9 +124,12 @@ fun request(
 
                 Button(
                     enabled = !loading && adminKey.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         loading = true
                         status = "Admin Access যাচাই হচ্ছে..."
+
+                        val enteredKey = adminKey.trim()
 
                         thread {
                             try {
@@ -176,7 +137,7 @@ fun request(
                                     path = "/api/admin/check",
                                     method = "POST",
                                     body = "{}",
-                                    admin = adminKey
+                                    admin = enteredKey
                                 )
 
                                 val json = JSONObject(result)
@@ -191,13 +152,16 @@ fun request(
                                 }
 
                                 activity.runOnUiThread {
+                                    adminKey = enteredKey
                                     adminVerified = true
                                     status = "Admin Access সফল হয়েছে"
                                     loading = false
                                 }
+
                             } catch (e: Exception) {
                                 activity.runOnUiThread {
-                                    status = "Access Error: ${e.message}"
+                                    status =
+                                        "Access Error: ${e.message}"
                                     loading = false
                                 }
                             }
@@ -206,7 +170,9 @@ fun request(
                 ) {
                     Text("Admin Login")
                 }
+
             } else {
+
                 Text(
                     "Admin Dashboard",
                     style = MaterialTheme.typography.titleLarge
@@ -214,6 +180,7 @@ fun request(
 
                 Button(
                     enabled = !loading,
+                    modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         loading = true
                         status = "Users লোড হচ্ছে..."
@@ -230,26 +197,31 @@ fun request(
                                     status = "Users তালিকা লোড হয়েছে"
                                     loading = false
                                 }
+
                             } catch (e: Exception) {
                                 activity.runOnUiThread {
-                                    status = "Users Error: ${e.message}"
+                                    status =
+                                        "Users Error: ${e.message}"
                                     loading = false
                                 }
                             }
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth()
+                    }
                 ) {
                     Text("Load Generator Users")
                 }
 
                 if (users.isNotEmpty()) {
-                    Text("Users:")
+                    Text(
+                        "Users:",
+                        style = MaterialTheme.typography.titleMedium
+                    )
                     Text(users)
                 }
 
                 Button(
                     enabled = !loading,
+                    modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         loading = true
                         status = "Published Data লোড হচ্ছে..."
@@ -266,34 +238,38 @@ fun request(
                                     status = "Published Data লোড হয়েছে"
                                     loading = false
                                 }
+
                             } catch (e: Exception) {
                                 activity.runOnUiThread {
-                                    status = "Data Error: ${e.message}"
+                                    status =
+                                        "Data Error: ${e.message}"
                                     loading = false
                                 }
                             }
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth()
+                    }
                 ) {
                     Text("Load Published Data")
                 }
 
                 if (publishedData.isNotEmpty()) {
-                    Text("Published Data:")
+                    Text(
+                        "Published Data:",
+                        style = MaterialTheme.typography.titleMedium
+                    )
                     Text(publishedData)
                 }
 
                 Button(
                     enabled = !loading,
+                    modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         adminVerified = false
                         adminKey = ""
                         users = ""
                         publishedData = ""
                         status = "Admin Login করুন"
-                    },
-                    modifier = Modifier.fillMaxWidth()
+                    }
                 ) {
                     Text("Logout")
                 }
