@@ -39,7 +39,6 @@ fun GeneratorScreen() {
 
     val baseUrl =
         "https://av-aviation-generator.hosenali823.workers.dev"
-
     
 fun request(
     path: String,
@@ -80,6 +79,23 @@ fun request(
                 it.write(body.toByteArray(Charsets.UTF_8))
             }
         }
+
+        val responseCode = connection.responseCode
+        val stream = if (responseCode in 200..299) {
+            connection.inputStream
+        } else {
+            connection.errorStream
+        }
+
+        return stream?.bufferedReader()?.use {
+            it.readText()
+        } ?: "HTTP Error: $responseCode"
+
+    } finally {
+        connection.disconnect()
+    }
+}
+
 
         val responseCode = connection.responseCode
         val stream = if (responseCode in 200..299) {
