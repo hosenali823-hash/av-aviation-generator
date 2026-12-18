@@ -331,10 +331,10 @@ fun GeneratorScreen() {
             val root = JSONObject(editor)
             val profile = root.optJSONObject("profile") ?: JSONObject()
             profile.put(field, value)
-            if (field == "name") {
+            if (field == "name" || field == "name_en" || field == "name_ar") {
                 listOf("passport", "resident_id").forEach { key ->
                     val document = root.optJSONObject(key) ?: JSONObject()
-                    document.put("name", value)
+                    document.put(if (field == "name") "name" else field, value)
                     root.put(key, document)
                 }
             }
@@ -376,13 +376,13 @@ fun GeneratorScreen() {
             val document = root.optJSONObject(sectionKey) ?: JSONObject()
             document.put(field, value)
             root.put(sectionKey, document)
-            if (field == "name") {
+            if (field == "name" || field == "name_en" || field == "name_ar") {
                 val profile = root.optJSONObject("profile") ?: JSONObject()
-                profile.put("name", value)
+                profile.put(if (field == "name") "name" else field, value)
                 root.put("profile", profile)
                 listOf("passport", "resident_id").forEach { key ->
                     val linked = root.optJSONObject(key) ?: JSONObject()
-                    linked.put("name", value)
+                    linked.put(if (field == "name") "name" else field, value)
                     root.put(key, linked)
                 }
             }
@@ -665,9 +665,19 @@ fun GeneratorScreen() {
 
                     if (section == "content") {
                         val profileEditor = try { JSONObject(editor).optJSONObject("profile") ?: JSONObject() } catch (_: Exception) { JSONObject() }
+                        Text("BILINGUAL UI TEXT / النصوص باللغتين", style = MaterialTheme.typography.titleSmall)
+                        val bilingualRoot = try { JSONObject(editor) } catch (_: Exception) { JSONObject() }
+                        OutlinedTextField((bilingualRoot.optJSONObject("ui_en") ?: JSONObject()).toString(2), { value ->
+                            try { val root = JSONObject(editor); val parsed = JSONObject(value); root.put("ui_en", parsed); editor = root.toString(2) } catch (_: Exception) { status = "English UI JSON ভুল" }
+                        }, label = { Text("All app text — English (ui_en)") }, minLines = 4, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField((bilingualRoot.optJSONObject("ui_ar") ?: JSONObject()).toString(2), { value ->
+                            try { val root = JSONObject(editor); val parsed = JSONObject(value); root.put("ui_ar", parsed); editor = root.toString(2) } catch (_: Exception) { status = "Arabic UI JSON ভুল" }
+                        }, label = { Text("جميع نصوص التطبيق — العربية (ui_ar)") }, minLines = 4, modifier = Modifier.fillMaxWidth())
                         Text("PROFILE & DIGITAL ID EDITOR", style = MaterialTheme.typography.titleSmall)
                         Text("নিচের ঘরগুলো পরিবর্তন করলে Content JSON-ও স্বয়ংক্রিয়ভাবে আপডেট হবে।", style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(profileEditor.optString("name", ""), { updateProfileField("name", it) }, label = { Text("Profile Name") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(profileEditor.optString("name_en", ""), { updateProfileField("name_en", it) }, label = { Text("Profile Name (English)") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(profileEditor.optString("name_ar", ""), { updateProfileField("name_ar", it) }, label = { Text("الاسم الشخصي (العربية)") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(profileEditor.optString("id_number", ""), { updateProfileField("id_number", it) }, label = { Text("ID Number") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(profileEditor.optString("profile_image_url", ""), { updateProfileField("profile_image_url", it) }, label = { Text("Profile Image URL") }, modifier = Modifier.fillMaxWidth())
                         OutlinedButton(onClick = { uploadTarget = "profile"; imagePicker.launch("image/*") }, enabled = !uploadBusy) { Text("ফোন থেকে Profile ছবি Upload") }
@@ -683,14 +693,19 @@ fun GeneratorScreen() {
                         Text("MY PASSPORT", style = MaterialTheme.typography.titleSmall)
                         val passportEditor = try { JSONObject(editor).optJSONObject("passport") ?: JSONObject() } catch (_: Exception) { JSONObject() }
                         OutlinedTextField(passportEditor.optString("number", ""), { updateDocumentField("passport", "number", it) }, label = { Text("Passport Number") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(passportEditor.optString("number_en", ""), { updateDocumentField("passport", "number_en", it) }, label = { Text("Number (English)") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(passportEditor.optString("number_ar", ""), { updateDocumentField("passport", "number_ar", it) }, label = { Text("رقم جواز السفر (Arabic)") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(passportEditor.optString("name", ""), { updateDocumentField("passport", "name", it) }, label = { Text("Passport Name") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(passportEditor.optString("name_en", ""), { updateDocumentField("passport", "name_en", it) }, label = { Text("Name (English)") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(passportEditor.optString("name_ar", ""), { updateDocumentField("passport", "name_ar", it) }, label = { Text("اسم حامل جواز السفر (Arabic)") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(passportEditor.optString("issue_date", ""), { updateDocumentField("passport", "issue_date", it) }, label = { Text("Passport Issue Date") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(passportEditor.optString("issue_date_en", ""), { updateDocumentField("passport", "issue_date_en", it) }, label = { Text("Issue date (English)") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(passportEditor.optString("issue_date_ar", ""), { updateDocumentField("passport", "issue_date_ar", it) }, label = { Text("تاريخ إصدار جواز السفر (Arabic)") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(passportEditor.optString("expiry_date", ""), { updateDocumentField("passport", "expiry_date", it) }, label = { Text("Passport Expiry Date") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(passportEditor.optString("expiry_date_en", ""), { updateDocumentField("passport", "expiry_date_en", it) }, label = { Text("Expiry date (English)") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(passportEditor.optString("expiry_date_ar", ""), { updateDocumentField("passport", "expiry_date_ar", it) }, label = { Text("تاريخ انتهاء جواز السفر (Arabic)") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(passportEditor.optString("nationality", ""), { updateDocumentField("passport", "nationality", it) }, label = { Text("Passport Nationality") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(passportEditor.optString("nationality_en", ""), { updateDocumentField("passport", "nationality_en", it) }, label = { Text("Nationality (English)") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(passportEditor.optString("nationality_ar", ""), { updateDocumentField("passport", "nationality_ar", it) }, label = { Text("الجنسية (Arabic)") }, modifier = Modifier.fillMaxWidth())
                         Divider()
                         Text("MY RESIDENT ID", style = MaterialTheme.typography.titleSmall)
