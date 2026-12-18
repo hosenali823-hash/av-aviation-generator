@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import coil.compose.AsyncImage
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -497,8 +498,10 @@ fun GeneratorScreen() {
                         OutlinedTextField(fontSize, { fontSize = it }, label = { Text("Font Size") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(logoAsset, { logoAsset = it }, label = { Text("Logo Image URL") }, modifier = Modifier.fillMaxWidth())
                         OutlinedButton(onClick = { uploadTarget = "logo"; imagePicker.launch("image/*") }, enabled = !uploadBusy) { Text("ফোন থেকে Logo ছবি Upload") }
+                        if (logoAsset.isNotBlank()) AsyncImage(model = logoAsset, contentDescription = "App logo preview", modifier = Modifier.size(88.dp))
                         OutlinedTextField(iconAsset, { iconAsset = it }, label = { Text("App Icon Image URL") }, modifier = Modifier.fillMaxWidth())
                         OutlinedButton(onClick = { uploadTarget = "icon"; imagePicker.launch("image/*") }, enabled = !uploadBusy) { Text("ফোন থেকে App Icon Upload") }
+                        if (iconAsset.isNotBlank()) AsyncImage(model = iconAsset, contentDescription = "App icon preview", modifier = Modifier.size(88.dp))
                         if (uploadStatus.isNotBlank()) Text(uploadStatus, style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(
                             navOrder, { navOrder = it },
@@ -629,8 +632,10 @@ fun GeneratorScreen() {
                         OutlinedTextField(profileEditor.optString("id_number", ""), { updateProfileField("id_number", it) }, label = { Text("ID Number") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(profileEditor.optString("profile_image_url", ""), { updateProfileField("profile_image_url", it) }, label = { Text("Profile Image URL") }, modifier = Modifier.fillMaxWidth())
                         OutlinedButton(onClick = { uploadTarget = "profile"; imagePicker.launch("image/*") }, enabled = !uploadBusy) { Text("ফোন থেকে Profile ছবি Upload") }
+                        if (profileEditor.optString("profile_image_url").isNotBlank()) AsyncImage(model = profileEditor.optString("profile_image_url"), contentDescription = "Profile photo preview", modifier = Modifier.size(104.dp))
                         OutlinedTextField(profileEditor.optString("digital_id_image_url", ""), { updateProfileField("digital_id_image_url", it) }, label = { Text("Digital ID Image URL") }, modifier = Modifier.fillMaxWidth())
                         OutlinedButton(onClick = { uploadTarget = "digital_id"; imagePicker.launch("image/*") }, enabled = !uploadBusy) { Text("ফোন থেকে Digital ID ছবি Upload") }
+                        if (profileEditor.optString("digital_id_image_url").isNotBlank()) AsyncImage(model = profileEditor.optString("digital_id_image_url"), contentDescription = "Digital ID image preview", modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp))
                         if (uploadStatus.isNotBlank()) Text(uploadStatus, style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField((profileEditor.optJSONObject("details") ?: JSONObject()).toString(2), { updateProfileDetails(it) }, label = { Text("Other Profile Details (JSON Object)") }, minLines = 4, modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp))
                         Text("MY PASSPORT", style = MaterialTheme.typography.titleSmall)
