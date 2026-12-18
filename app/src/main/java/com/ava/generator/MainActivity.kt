@@ -119,7 +119,7 @@ private fun ColorSamplePicker(label: String, selected: String, onSelect: (String
         "Absher Green" to "#00854A", "Deep Green" to "#006B45",
         "Navy" to "#123B5D", "Blue" to "#1565C0", "Teal" to "#008C95",
         "Purple" to "#6750A4", "Red" to "#B3261E", "Orange" to "#C65D18",
-        "White" to "#FFFFFF", "Light Gray" to "#F3F5F4",
+        "White" to "#FFFFFF", "Page Gray" to "#ECEFF1", "Light Gray" to "#F3F5F4",
         "Dark" to "#1B2B24", "Black" to "#000000"
     )
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -164,7 +164,7 @@ fun GeneratorScreen() {
     var designName by remember { mutableStateOf("") }
     var primaryColor by remember { mutableStateOf("#00854A") }
     var secondaryColor by remember { mutableStateOf("#006B45") }
-    var backgroundColor by remember { mutableStateOf("#FFFFFF") }
+    var backgroundColor by remember { mutableStateOf("#ECEFF1") }
     var surfaceColor by remember { mutableStateOf("#FFFFFF") }
     var textColor by remember { mutableStateOf("#1B2B24") }
     var fontFamily by remember { mutableStateOf("default") }
@@ -282,7 +282,7 @@ fun GeneratorScreen() {
                 designName = data.optString("app_name", "")
                 primaryColor = data.optString("primary_color", "#00854A")
                 secondaryColor = data.optString("secondary_color", "#006B45")
-                backgroundColor = data.optString("background_color", "#F7F9F7")
+                backgroundColor = data.optString("background_color", "#ECEFF1").let { if (it.equals("#FFFFFF", true) || it.equals("#F7F9F7", true)) "#ECEFF1" else it }
                 surfaceColor = data.optString("surface_color", "#FFFFFF")
                 textColor = data.optString("text_color", "#1B2B24")
                 fontFamily = data.optString("font_family", "default")
