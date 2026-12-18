@@ -178,6 +178,8 @@ fun GeneratorScreen() {
     var buildKey by remember { mutableStateOf("") }
     var buildStatus by remember { mutableStateOf("") }
     var buildBusy by remember { mutableStateOf(false) }
+    var mainAppBuildBusy by remember { mutableStateOf(false) }
+    var mainAppBuildStatus by remember { mutableStateOf("") }
     var navOrder by remember { mutableStateOf("Home, Services, Family, Worker, Other") }
     var navVisible by remember { mutableStateOf(setOf("Home", "Services", "Family", "Worker", "Other")) }
     var showHeaderLogo by remember { mutableStateOf(true) }
@@ -1346,6 +1348,30 @@ fun GeneratorScreen() {
                         enabled = !buildBusy && buildKey.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(if (buildBusy) "Building..." else "Build APK") }
+                    OutlinedButton(
+                        onClick = {
+                            mainAppBuildBusy = true
+                            mainAppBuildStatus = "মূল AV Aviation APK Build request পাঠানো হচ্ছে..."
+                            thread {
+                                try {
+                                    val result = api("/api/build-main-app", "POST", "{}")
+                                    activity.runOnUiThread {
+                                        mainAppBuildBusy = false
+                                        mainAppBuildStatus = result
+                                    }
+                                } catch (e: Exception) {
+                                    activity.runOnUiThread {
+                                        mainAppBuildBusy = false
+                                        mainAppBuildStatus = "Main app build failed: ${e.message}"
+                                    }
+                                }
+                            }
+                        },
+                        enabled = !mainAppBuildBusy && adminKey.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (mainAppBuildBusy) "Main App Building..." else "Build Main AV Aviation APK") }
+                    if (mainAppBuildBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (mainAppBuildStatus.isNotBlank()) Text(mainAppBuildStatus, style = MaterialTheme.typography.bodySmall)
                     if (buildBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     if (buildStatus.isNotBlank()) Text(buildStatus, style = MaterialTheme.typography.bodySmall)
                 }
