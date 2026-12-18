@@ -1122,6 +1122,22 @@ fun GeneratorScreen() {
                                 editor = root.toString(2)
                             }, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         }
+                        Text("PROFILE / DOCUMENT SPACING", style = MaterialTheme.typography.titleSmall)
+                        listOf(
+                            "profile_section_spacing" to "Profile section gap (dp)",
+                            "profile_photo_name_spacing" to "Photo to name gap (dp)",
+                            "profile_name_id_spacing" to "Name to ID gap (dp)",
+                            "document_row_spacing" to "Document row gap (dp)",
+                            "document_column_spacing" to "Document column gap (dp)",
+                            "document_label_value_spacing" to "Document label to value gap (dp)"
+                        ).forEach { (key, label) ->
+                            OutlinedTextField(value = profileSettings.optString(key), onValueChange = { value ->
+                                val root = JSONObject(editor)
+                                val settings = root.optJSONObject("profile_settings") ?: JSONObject()
+                                settings.put(key, value.filter { it.isDigit() }); root.put("profile_settings", settings)
+                                editor = root.toString(2)
+                            }, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        }
                         listOf(
                             "document_field_columns" to "Document data columns (1 / 2 / 3)"
                         ).forEach { (key, label) ->
