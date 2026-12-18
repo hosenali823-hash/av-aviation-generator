@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.net.HttpURLConnection
@@ -21,7 +22,9 @@ import kotlin.concurrent.thread
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { GeneratorScreen() }
+        setContent {
+            GeneratorScreen()
+        }
     }
 }
 
@@ -31,7 +34,9 @@ fun GeneratorScreen() {
 
     var adminKey by remember { mutableStateOf("") }
     var adminVerified by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("Generator Admin Key দিয়ে প্রবেশ করুন") }
+    var status by remember {
+        mutableStateOf("Generator Admin Key দিয়ে প্রবেশ করুন")
+    }
     var loading by remember { mutableStateOf(false) }
 
     var users by remember { mutableStateOf("") }
@@ -48,10 +53,21 @@ fun GeneratorScreen() {
     val baseUrl =
         "https://av-aviation-generator.hosenali823.workers.dev"
 
+    // Parse users outside the UI rendering block.
+    val userArray = remember(users) {
+        try {
+            JSONObject(users).optJSONArray("users")
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    // HTTP request function
     fun request(
         path: String,
         method: String = "GET",
-        body: String? = null
+        body: String? = null,
+        key: String = adminKey
     ): String {
         val connection =
             URL(baseUrl + path).openConnection() as HttpURLConnection
@@ -63,11 +79,16 @@ fun GeneratorScreen() {
             connection.doInput = true
 
             connection.setRequestProperty(
-                "Content-Type", "application/json"
+                "Content-Type",
+                "application/json"
             )
-            connection.setRequestProperty(
-                "X-Generator-Admin-Key", adminKey
-            )
+
+            if (key.isNotBlank()) {
+                connection.setRequestProperty(
+                    "X-Generator-Admin-Key",
+                    key
+                )
+            }
 
             if (body != null) {
                 connection.doOutput = true
@@ -77,6 +98,7 @@ fun GeneratorScreen() {
             }
 
             val code = connection.responseCode
+
             val stream = if (code in 200..299) {
                 connection.inputStream
             } else {
@@ -92,11 +114,13 @@ fun GeneratorScreen() {
             }
 
             return response
+
         } finally {
             connection.disconnect()
         }
     }
 
+    // Common API operation
     fun perform(
         path: String,
         method: String = "GET",
@@ -116,6 +140,7 @@ fun GeneratorScreen() {
                     status = successMessage
                     loading = false
                 }
+
             } catch (e: Exception) {
                 activity.runOnUiThread {
                     status = "Error: ${e.message}"
@@ -125,6 +150,7 @@ fun GeneratorScreen() {
         }
     }
 
+    // Load users
     fun loadUsers() {
         perform(
             path = "/api/admin/users",
@@ -134,36 +160,45 @@ fun GeneratorScreen() {
         }
     }
 
+    // Load published data
     fun loadPublished() {
         perform(
-            path = "/api/admin/published-data?key=$section",
-            successMessage = "$section Data লোড হয়েছে"
+            path = "/api/admin/published-data",
+            successMessage = "Published Data লোড হয়েছে"
         ) {
             val json = JSONObject(it)
-            val data = json.opt("data")
-            publishedJson = data?.toString(2) ?: "{}"
+            val published = json.optJSONObject("published")
+
+            publishedJson = published?.toString(2) ?: "{}"
         }
     }
 
+    // Publish data
     fun savePublished() {
         try {
-            val data = JSONTokener(publishedJson).nextValue()
+            val parsed = JSONTokener(publishedJson).nextValue()
+
+            if (parsed !is JSONObject) {
+                throw Exception("JSON Object দিতে হবে")
+            }
+
             val body = JSONObject()
-                .put("key", section)
-                .put("data", data)
+                .put("published", parsed)
                 .toString()
 
             perform(
                 path = "/api/admin/published-data",
                 method = "PUT",
                 body = body,
-                successMessage = "$section Data Publish হয়েছে"
+                successMessage = "Published Data Save Request সফল হয়েছে"
             )
+
         } catch (e: Exception) {
             status = "JSON Error: ${e.message}"
         }
     }
 
+    // Create or update user
     fun saveUser() {
         if (displayName.isBlank()) {
             status = "Display Name লিখুন"
@@ -186,14 +221,15 @@ fun GeneratorScreen() {
                 path = "/api/admin/users",
                 method = "POST",
                 body = body,
-                successMessage = "নতুন User তৈরি হয়েছে"
+                successMessage = "User Create Request সফল হয়েছে"
             ) {
                 selectedId = 0
                 username = ""
                 displayName = ""
                 password = ""
-                loadUsers()
+                users = ""
             }
+
         } else {
             val body = JSONObject()
                 .put("id", selectedId)
@@ -210,14 +246,15 @@ fun GeneratorScreen() {
                 path = "/api/admin/users",
                 method = "PATCH",
                 body = body,
-                successMessage = "User Update হয়েছে"
+                successMessage = "User Update Request সফল হয়েছে"
             ) {
                 password = ""
-                loadUsers()
+                users = ""
             }
         }
     }
 
+    // Delete user
     fun deleteUser() {
         val body = JSONObject()
             .put("id", selectedId)
@@ -227,13 +264,13 @@ fun GeneratorScreen() {
             path = "/api/admin/users",
             method = "DELETE",
             body = body,
-            successMessage = "User Delete হয়েছে"
+            successMessage = "User Delete Request সফল হয়েছে"
         ) {
             selectedId = 0
             username = ""
             displayName = ""
             password = ""
-            loadUsers()
+            users = ""
         }
     }
 
@@ -251,6 +288,12 @@ fun GeneratorScreen() {
             )
 
             if (!adminVerified) {
+
+                Text(
+                    "Generator Admin Login",
+                    style = MaterialTheme.typography.titleLarge
+                )
+
                 OutlinedTextField(
                     value = adminKey,
                     onValueChange = { adminKey = it },
@@ -271,14 +314,21 @@ fun GeneratorScreen() {
                         thread {
                             try {
                                 val result = request(
-                                    "/api/admin/check",
-                                    "POST",
-                                    "{}"
+                                    path = "/api/admin/check",
+                                    method = "POST",
+                                    body = "{}",
+                                    key = enteredKey
                                 )
+
                                 val json = JSONObject(result)
 
-                                if (!json.optBoolean("success")) {
-                                    throw Exception("Admin authentication failed")
+                                if (!json.optBoolean("success", false)) {
+                                    throw Exception(
+                                        json.optString(
+                                            "message",
+                                            "Admin authentication failed"
+                                        )
+                                    )
                                 }
 
                                 activity.runOnUiThread {
@@ -287,6 +337,7 @@ fun GeneratorScreen() {
                                     status = "Admin Access সফল হয়েছে"
                                     loading = false
                                 }
+
                             } catch (e: Exception) {
                                 activity.runOnUiThread {
                                     status = "Access Error: ${e.message}"
@@ -298,14 +349,19 @@ fun GeneratorScreen() {
                 ) {
                     Text("Admin Login")
                 }
+
             } else {
+
                 Text(
                     "Admin Dashboard",
                     style = MaterialTheme.typography.titleLarge
                 )
 
-                Text("USER MANAGEMENT",
-                    style = MaterialTheme.typography.titleMedium)
+                // USER MANAGEMENT
+                Text(
+                    "USER MANAGEMENT",
+                    style = MaterialTheme.typography.titleMedium
+                )
 
                 Button(
                     enabled = !loading,
@@ -315,39 +371,34 @@ fun GeneratorScreen() {
                     Text("Load Generator Users")
                 }
 
-                if (users.isNotBlank()) {
-                    try {
-                        val array = JSONObject(users).optJSONArray("users")
+                if (userArray != null) {
+                    for (i in 0 until userArray.length()) {
+                        val user = userArray.optJSONObject(i) ?: continue
 
-                        if (array != null) {
-                            for (i in 0 until array.length()) {
-                                val user = array.getJSONObject(i)
-                                val id = user.optInt("id")
-                                val name = user.optString("display_name")
-                                val userName = user.optString("username")
-                                val isActive = user.optInt("active") == 1
+                        val id = user.optInt("id")
+                        val name = user.optString("display_name")
+                        val userName = user.optString("username")
+                        val isActive = user.optInt("active") == 1
 
-                                OutlinedButton(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    onClick = {
-                                        selectedId = id
-                                        username = userName
-                                        displayName = name
-                                        active = isActive
-                                        password = ""
-                                        status = "User নির্বাচিত হয়েছে"
-                                    }
-                                ) {
-                                    Text(
-                                        "$name | $userName | " +
-                                        if (isActive) "Active" else "Inactive"
-                                    )
-                                }
+                        OutlinedButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                selectedId = id
+                                username = userName
+                                displayName = name
+                                active = isActive
+                                password = ""
+                                status = "User নির্বাচিত হয়েছে"
                             }
+                        ) {
+                            Text(
+                                "$name | $userName | " +
+                                    if (isActive) "Active" else "Inactive"
+                            )
                         }
-                    } catch (_: Exception) {
-                        Text(users)
                     }
+                } else if (users.isNotBlank()) {
+                    Text(users)
                 }
 
                 Divider()
@@ -390,6 +441,7 @@ fun GeneratorScreen() {
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text("User Active")
+
                         Switch(
                             checked = active,
                             onCheckedChange = { active = it }
@@ -412,10 +464,10 @@ fun GeneratorScreen() {
                     Button(
                         enabled = !loading,
                         modifier = Modifier.fillMaxWidth(),
-                        onClick = { deleteDialog = true },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.error
-                        )
+                        ),
+                        onClick = { deleteDialog = true }
                     ) {
                         Text("Delete User")
                     }
@@ -438,6 +490,7 @@ fun GeneratorScreen() {
 
                 Divider()
 
+                // CONTENT EDITOR
                 Text(
                     "CONTENT EDITOR",
                     style = MaterialTheme.typography.titleMedium
@@ -463,7 +516,7 @@ fun GeneratorScreen() {
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { loadPublished() }
                 ) {
-                    Text("Load $section Data")
+                    Text("Load Published Data")
                 }
 
                 OutlinedTextField(
@@ -481,7 +534,7 @@ fun GeneratorScreen() {
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { savePublished() }
                 ) {
-                    Text("Publish $section Data")
+                    Text("Publish Data")
                 }
 
                 Divider()
@@ -514,9 +567,15 @@ fun GeneratorScreen() {
 
         if (deleteDialog) {
             AlertDialog(
-                onDismissRequest = { deleteDialog = false },
-                title = { Text("Delete User?") },
-                text = { Text("এই User-কে স্থায়ীভাবে Delete করতে চাও?") },
+                onDismissRequest = {
+                    deleteDialog = false
+                },
+                title = {
+                    Text("Delete User?")
+                },
+                text = {
+                    Text("এই User-কে স্থায়ীভাবে Delete করতে চাও?")
+                },
                 confirmButton = {
                     TextButton(
                         onClick = {
@@ -529,7 +588,9 @@ fun GeneratorScreen() {
                 },
                 dismissButton = {
                     TextButton(
-                        onClick = { deleteDialog = false }
+                        onClick = {
+                            deleteDialog = false
+                        }
                     ) {
                         Text("Cancel")
                     }
