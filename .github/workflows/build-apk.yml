@@ -1,5 +1,5 @@
 
-name: Build AV Aviation Generator APK
+name: Build AV Aviation APK
 
 on:
   workflow_dispatch:
