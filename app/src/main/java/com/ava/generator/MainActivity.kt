@@ -1228,6 +1228,7 @@ fun GeneratorScreen() {
                         OutlinedTextField(companyEditor.optString("name_en"), { updateCompanyField("name_en", it) }, label = { Text("Company Name (English)") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(companyEditor.optString("name_ar"), { updateCompanyField("name_ar", it) }, label = { Text("اسم الشركة (العربية)") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(companyEditor.optString("registration_number"), { updateCompanyField("registration_number", it) }, label = { Text("Company Registration Number / رقم تسجيل الشركة") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(companyEditor.optString("registration_number_ar"), { updateCompanyField("registration_number_ar", it) }, label = { Text("رقم تسجيل الشركة (Arabic)") }, modifier = Modifier.fillMaxWidth())
                         if (uploadStatus.isNotBlank()) Text(uploadStatus, style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField((profileEditor.optJSONObject("details") ?: JSONObject()).toString(2), { updateProfileDetails(it) }, label = { Text("Other Profile Details (JSON Object)") }, minLines = 4, modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp))
                         Text("MY PASSPORT", style = MaterialTheme.typography.titleSmall)
