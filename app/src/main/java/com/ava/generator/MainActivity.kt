@@ -12,7 +12,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
@@ -30,23 +29,25 @@ class MainActivity : ComponentActivity() {
 fun GeneratorScreen() {
     val activity = LocalContext.current as ComponentActivity
 
-    var username by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    var adminKey by remember { mutableStateOf("") }
     var generatorKey by remember { mutableStateOf("") }
     var appName by remember { mutableStateOf("My App") }
     var config by remember { mutableStateOf("{}") }
-    var token by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf("Login করুন") }
+    var adminVerified by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Admin Key দিয়ে প্রবেশ করুন") }
+    var users by remember { mutableStateOf("") }
+    var publishedData by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
 
-    val baseUrl = "https://av-aviation-generator.hosenali823.workers.dev"
+    val baseUrl =
+        "https://av-aviation-generator.hosenali823.workers.dev"
 
     fun request(
         path: String,
-        method: String,
+        method: String = "GET",
         body: String? = null,
-        auth: String? = null,
-        key: String? = null
+        admin: String? = null,
+        buildKey: String? = null
     ): String {
         val connection =
             URL(baseUrl + path).openConnection() as HttpURLConnection
@@ -55,38 +56,45 @@ fun GeneratorScreen() {
             connection.requestMethod = method
             connection.connectTimeout = 20000
             connection.readTimeout = 30000
-            connection.setRequestProperty(
-                "Content-Type",
-                "application/json"
-            )
-
-            if (auth != null) {
-                connection.setRequestProperty(
-                    "Authorization", "Bearer $auth"
-                )
-            }
-
-            if (key != null) {
-                connection.setRequestProperty(
-                    "X-Generator-Key", key
-                )
-            }
 
             if (body != null) {
+                connection.setRequestProperty(
+                    "Content-Type", "application/json"
+                )
                 connection.doOutput = true
                 connection.outputStream.use {
                     it.write(body.toByteArray(Charsets.UTF_8))
                 }
             }
 
-            val responseCode = connection.responseCode
-            val stream = if (responseCode in 200..299) {
+            if (admin != null) {
+                connection.setRequestProperty(
+                    "X-Generator-Admin-Key", admin
+                )
+            }
+
+            if (buildKey != null) {
+                connection.setRequestProperty(
+                    "X-Generator-Key", buildKey
+                )
+            }
+
+            val code = connection.responseCode
+            val stream = if (code in 200..299) {
                 connection.inputStream
             } else {
                 connection.errorStream
             }
 
-            return stream.bufferedReader().use { it.readText() }
+            val response = stream?.bufferedReader()?.use {
+                it.readText()
+            } ?: ""
+
+            if (code !in 200..299) {
+                throw Exception("HTTP $code: $response")
+            }
+
+            return response
         } finally {
             connection.disconnect()
         }
@@ -105,69 +113,46 @@ fun GeneratorScreen() {
                 style = MaterialTheme.typography.headlineSmall
             )
 
-            OutlinedTextField(
-                value = username,
-                onValueChange = { username = it },
-                label = { Text("Username") },
-                modifier = Modifier.fillMaxWidth()
-            )
+            if (!adminVerified) {
+                OutlinedTextField(
+                    value = adminKey,
+                    onValueChange = { adminKey = it },
+                    label = { Text("Generator Admin Key") },
+                    modifier = Modifier.fillMaxWidth()
+                )
 
-            OutlinedTextField(
-                value = password,
-                onValueChange = { password = it },
-                label = { Text("Password") },
-                modifier = Modifier.fillMaxWidth()
-            )
+                Button(
+                    enabled = !loading && adminKey.isNotBlank(),
+                    onClick = {
+                        loading = true
+                        status = "Admin Access যাচাই হচ্ছে..."
 
-            Button(
-                enabled = !loading,
-                onClick = {
-                    loading = true
-                    status = "Login হচ্ছে..."
+                        thread {
+                            try {
+                                request(
+                                    "/api/admin/check",
+                                    admin = adminKey
+                                )
 
-                    thread {
-                        try {
-                            val body = JSONObject()
-                                .put("username", username)
-                                .put("password", password)
-                                .toString()
-
-                            val response = JSONObject(
-                                request("/api/app/login", "POST", body)
-                            )
-
-                            activity.runOnUiThread {
-                                if (response.optBoolean("success")) {
-                                    token = response.optString("token")
-                                    status = "Login সফল হয়েছে"
-                                } else {
-                                    status = response.optString(
-                                        "message", "Login ব্যর্থ"
-                                    )
+                                activity.runOnUiThread {
+                                    adminVerified = true
+                                    status = "Admin Access সফল হয়েছে"
+                                    loading = false
                                 }
-                                loading = false
-                            }
-                        } catch (e: Exception) {
-                            activity.runOnUiThread {
-                                status = "Error: ${e.message}"
-                                loading = false
+                            } catch (e: Exception) {
+                                activity.runOnUiThread {
+                                    status = "Access Error: ${e.message}"
+                                    loading = false
+                                }
                             }
                         }
                     }
+                ) {
+                    Text("Admin Login")
                 }
-            ) {
-                Text("Login")
-            }
-
-            Text(status)
-
-            if (token.isNotEmpty()) {
-                HorizontalDivider()
-
-                Text(
-                    "App Settings",
-                    style = MaterialTheme.typography.titleLarge
-                )
+            } else {
+                Text("Admin Dashboard",
+                    style = MaterialTheme.typography.titleLarge)
 
                 OutlinedTextField(
                     value = appName,
@@ -195,83 +180,84 @@ fun GeneratorScreen() {
                     enabled = !loading,
                     onClick = {
                         loading = true
-                        status = "ডেটা লোড হচ্ছে..."
+                        status = "Users লোড হচ্ছে..."
 
                         thread {
                             try {
-                                val design = request(
-                                    "/api/app/design", "GET", auth = token
+                                val result = request(
+                                    "/api/admin/users",
+                                    admin = adminKey
                                 )
-                                val content = request(
-                                    "/api/app/content", "GET", auth = token
-                                )
-                                val menu = request(
-                                    "/api/app/menu", "GET", auth = token
-                                )
-
-                                val result = JSONObject()
-                                    .put("design", JSONObject(design))
-                                    .put("content", JSONObject(content))
-                                    .put("menu", JSONObject(menu))
-                                    .toString(2)
 
                                 activity.runOnUiThread {
-                                    config = result
-                                    status = "Design, Content ও Menu লোড হয়েছে"
+                                    users = result
+                                    status = "Users তালিকা লোড হয়েছে"
                                     loading = false
                                 }
                             } catch (e: Exception) {
                                 activity.runOnUiThread {
-                                    status = "Load Error: ${e.message}"
+                                    status = "Users Error: ${e.message}"
                                     loading = false
                                 }
                             }
                         }
                     }
                 ) {
-                    Text("Load Existing App Data")
+                    Text("Load Generator Users")
+                }
+
+                if (users.isNotEmpty()) {
+                    Text("Users: $users")
                 }
 
                 Button(
-                    enabled = !loading && generatorKey.isNotBlank(),
+                    enabled = !loading,
                     onClick = {
                         loading = true
-                        status = "Build request পাঠানো হচ্ছে..."
+                        status = "Published Data লোড হচ্ছে..."
 
                         thread {
                             try {
-                                val body = JSONObject()
-                                    .put("app_name", appName)
-                                    .put("config_json", config)
-                                    .put(
-                                        "targets",
-                                        org.json.JSONArray().put("apk")
-                                    )
-                                    .toString()
-
                                 val result = request(
-                                    "/api/build",
-                                    "POST",
-                                    body,
-                                    key = generatorKey
+                                    "/api/admin/published-data",
+                                    admin = adminKey
                                 )
 
                                 activity.runOnUiThread {
-                                    status = "Build Response: $result"
+                                    publishedData = result
+                                    status = "Published Data লোড হয়েছে"
                                     loading = false
                                 }
                             } catch (e: Exception) {
                                 activity.runOnUiThread {
-                                    status = "Build Error: ${e.message}"
+                                    status = "Data Error: ${e.message}"
                                     loading = false
                                 }
                             }
                         }
                     }
                 ) {
-                    Text("Build APK")
+                    Text("Load Published Data")
+                }
+
+                if (publishedData.isNotEmpty()) {
+                    Text("Published Data: $publishedData")
+                }
+
+                Button(
+                    onClick = {
+                        adminVerified = false
+                        adminKey = ""
+                        users = ""
+                        publishedData = ""
+                        status = "Admin Login করুন"
+                    }
+                ) {
+                    Text("Logout")
                 }
             }
+
+            Text(status)
         }
     }
 }
