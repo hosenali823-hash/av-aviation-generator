@@ -694,6 +694,26 @@ fun GeneratorScreen() {
                             Card(Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text("${itemIndex + 1}. " + itemEn.optString("title").ifBlank { itemAr.optString("title", "Untitled") }, fontWeight = FontWeight.SemiBold)
+                                    OutlinedTextField(
+                                        value = itemEn.optString("icon_key", itemAr.optString("icon_key", "auto")),
+                                        onValueChange = { value ->
+                                            itemEn.put("icon_key", value.trim()); itemAr.put("icon_key", value.trim())
+                                            editableEn.put(itemIndex, itemEn); editableAr.put(itemIndex, itemAr)
+                                            editor = JSONObject(editor).put("items_en", editableEn).put("items_ar", editableAr).also { it.remove("items") }.toString(2)
+                                        },
+                                        label = { Text("Icon key (auto, person, passport, id, document, bell, settings, news, grid, flight)") },
+                                        singleLine = true, modifier = Modifier.fillMaxWidth()
+                                    )
+                                    OutlinedTextField(
+                                        value = itemEn.optString("button_layout", itemAr.optString("button_layout", "grid")),
+                                        onValueChange = { value ->
+                                            itemEn.put("button_layout", value.trim()); itemAr.put("button_layout", value.trim())
+                                            editableEn.put(itemIndex, itemEn); editableAr.put(itemIndex, itemAr)
+                                            editor = JSONObject(editor).put("items_en", editableEn).put("items_ar", editableAr).also { it.remove("items") }.toString(2)
+                                        },
+                                        label = { Text("Button layout (grid / list)") },
+                                        singleLine = true, modifier = Modifier.fillMaxWidth()
+                                    )
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("Visible", modifier = Modifier.weight(1f))
                                         Checkbox(checked = itemEn.optBoolean("visible", itemAr.optBoolean("visible", true)), onCheckedChange = { visible ->
