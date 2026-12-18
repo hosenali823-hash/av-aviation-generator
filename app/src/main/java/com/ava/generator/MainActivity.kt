@@ -204,7 +204,13 @@ fun GeneratorScreen() {
                                 root.put("profile", profile)
                                 editor = root.toString(2)
                             }
-                            "resident_id" -> updateDocumentField("resident_id", "image_url", uploadedUrl)
+                            "resident_id" -> {
+                                val root = JSONObject(editor)
+                                val document = root.optJSONObject("resident_id") ?: JSONObject()
+                                document.put("image_url", uploadedUrl)
+                                root.put("resident_id", document)
+                                editor = root.toString(2)
+                            }
                         }
                         uploadBusy = false
                         uploadStatus = "ছবি Upload হয়েছে: $uploadedUrl"
