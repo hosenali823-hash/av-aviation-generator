@@ -169,6 +169,10 @@ fun GeneratorScreen() {
     var textColor by remember { mutableStateOf("#1B2B24") }
     var fontFamily by remember { mutableStateOf("default") }
     var fontSize by remember { mutableStateOf("14") }
+    var loginLogoSize by remember { mutableStateOf("82") }
+    var loginTitleSize by remember { mutableStateOf("28") }
+    var loginContentPadding by remember { mutableStateOf("24") }
+    var loginButtonHeight by remember { mutableStateOf("52") }
     var logoAsset by remember { mutableStateOf("") }
     var iconAsset by remember { mutableStateOf("") }
     var buildKey by remember { mutableStateOf("") }
@@ -307,6 +311,10 @@ fun GeneratorScreen() {
                 textColor = data.optString("text_color", "#1B2B24")
                 fontFamily = data.optString("font_family", "default")
                 fontSize = data.optString("font_size", "14")
+                loginLogoSize = data.optString("login_logo_size", "82")
+                loginTitleSize = data.optString("login_title_size", "28")
+                loginContentPadding = data.optString("login_content_padding", "24")
+                loginButtonHeight = data.optString("login_button_height", "52")
                 logoAsset = data.optString("logo_asset", "")
                 iconAsset = data.optString("icon_asset", "")
                 navOrder = data.optJSONArray("nav_order")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it in listOf("Home", "Services", "Family", "Worker", "Other") }.distinct().joinToString(", ") }?.takeIf { it.isNotBlank() } ?: "Home, Services, Family, Worker, Other"
@@ -331,6 +339,10 @@ fun GeneratorScreen() {
                     put("text_color", textColor.trim())
                     put("font_family", fontFamily.trim())
                     put("font_size", fontSize.trim())
+                    put("login_logo_size", loginLogoSize.trim())
+                    put("login_title_size", loginTitleSize.trim())
+                    put("login_content_padding", loginContentPadding.trim())
+                    put("login_button_height", loginButtonHeight.trim())
                     put("logo_asset", logoAsset.trim())
                     put("icon_asset", iconAsset.trim())
                     val allowedTabs = listOf("Home", "Services", "Family", "Worker", "Other")
@@ -580,6 +592,12 @@ fun GeneratorScreen() {
                         ColorSamplePicker("Text Color", textColor) { textColor = it }
                         OutlinedTextField(fontFamily, { fontFamily = it }, label = { Text("Font Family") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(fontSize, { fontSize = it }, label = { Text("Font Size") }, modifier = Modifier.fillMaxWidth())
+                        Text("LOGIN PAGE APPEARANCE", style = MaterialTheme.typography.titleSmall)
+                        Text("লগইন পেজের লোগো, শিরোনাম, চারপাশের ফাঁকা জায়গা ও বাটনের উচ্চতা পরিবর্তন করুন।", style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(loginLogoSize, { loginLogoSize = it.filter { ch -> ch.isDigit() } }, label = { Text("Login logo size (48–140 dp)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(loginTitleSize, { loginTitleSize = it.filter { ch -> ch.isDigit() } }, label = { Text("Login app title size (18–40 sp)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(loginContentPadding, { loginContentPadding = it.filter { ch -> ch.isDigit() } }, label = { Text("Login content padding (8–40 dp)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(loginButtonHeight, { loginButtonHeight = it.filter { ch -> ch.isDigit() } }, label = { Text("Login button height (44–72 dp)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         Text("ডিফল্ট AV Aviation লোগো থাকবে। চাইলে এখানে URL দিন অথবা ফোন থেকে নিজের লোগো Upload করুন।", style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(logoAsset, { logoAsset = it }, label = { Text("Logo Image URL") }, modifier = Modifier.fillMaxWidth())
                         OutlinedButton(onClick = { uploadTarget = "logo"; imagePicker.launch("image/*") }, enabled = !uploadBusy) { Text("ফোন থেকে Logo ছবি Upload") }
