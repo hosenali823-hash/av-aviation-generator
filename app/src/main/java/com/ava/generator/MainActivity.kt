@@ -653,7 +653,7 @@ fun GeneratorScreen() {
                             Card(Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(pageLabel, fontWeight = FontWeight.SemiBold)
-                                    listOf("background_color" to "Page background HEX", "header_color" to "Page title color HEX", "button_color" to "Button background HEX", "text_color" to "Button text/icon HEX").forEach { (field, label) ->
+                                    listOf("background_color" to "Page background HEX", "header_color" to "Page title color HEX", "button_color" to "Button background HEX", "text_color" to "Button text/icon HEX", "card_color" to "Card background HEX").forEach { (field, label) ->
                                         OutlinedTextField(value = cfg.optString(field), onValueChange = { value ->
                                             cfg.put(field, value.trim()); pageSettings.put(pageKey, cfg)
                                             editor = JSONObject(editor).put("page_settings", pageSettings).toString(2)
