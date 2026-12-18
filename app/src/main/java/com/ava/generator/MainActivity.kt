@@ -1,6 +1,10 @@
 package com.ava.generator
 
 import android.graphics.Color as AndroidColor
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -36,6 +40,35 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent { MaterialTheme { GeneratorScreen() } }
     }
+}
+
+private fun uploadGeneratorImage(context: Context, uri: Uri, adminKey: String): String {
+    val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+    if (mime !in listOf("image/png", "image/jpeg", "image/webp")) throw IllegalArgumentException("শুধু PNG, JPEG অথবা WebP ছবি Upload করা যাবে")
+    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IllegalArgumentException("ছবিটি পড়া যায়নি")
+    if (bytes.isEmpty() || bytes.size > 3 * 1024 * 1024) throw IllegalArgumentException("ছবির সাইজ ৩ MB-এর মধ্যে হতে হবে")
+    val ext = when (mime) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
+    val boundary = "AVUpload" + System.currentTimeMillis()
+    val conn = (URL(API_BASE + "/api/admin/media").openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"; connectTimeout = 20000; readTimeout = 60000; doOutput = true
+        setRequestProperty("X-Generator-Admin-Key", adminKey)
+        setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+        setRequestProperty("Accept", "application/json")
+    }
+    conn.outputStream.use { out ->
+        out.write("--$boundary\r\n".toByteArray())
+        out.write("Content-Disposition: form-data; name=\\\"file\\\"; filename=\\\"upload.$ext\\\"\r\n".toByteArray())
+        out.write("Content-Type: $mime\r\n\r\n".toByteArray())
+        out.write(bytes); out.write("\r\n--$boundary--\r\n".toByteArray())
+    }
+    val code = conn.responseCode
+    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+    val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+    conn.disconnect()
+    if (code !in 200..299) throw Exception("HTTP $code: $response")
+    val result = JSONObject(response); val url = result.optString("url")
+    if (!result.optBoolean("success") || url.isBlank()) throw Exception("Upload response invalid: $response")
+    return url
 }
 
 private fun prettyJson(raw: String): String {
@@ -141,6 +174,33 @@ fun GeneratorScreen() {
     var buildStatus by remember { mutableStateOf("") }
     var buildBusy by remember { mutableStateOf(false) }
     var navOrder by remember { mutableStateOf("Home, Services, Updates, Profile, Settings") }
+    var uploadTarget by remember { mutableStateOf("") }
+    var uploadStatus by remember { mutableStateOf("") }
+    var uploadBusy by remember { mutableStateOf(false) }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            uploadBusy = true
+            uploadStatus = "ছবি Upload হচ্ছে..."
+            val target = uploadTarget
+            thread {
+                try {
+                    val uploadedUrl = uploadGeneratorImage(activity, uri, adminKey)
+                    activity.runOnUiThread {
+                        when (target) {
+                            "logo" -> logoAsset = uploadedUrl
+                            "icon" -> iconAsset = uploadedUrl
+                            "profile" -> updateProfileField("profile_image_url", uploadedUrl)
+                            "digital_id" -> updateProfileField("digital_id_image_url", uploadedUrl)
+                        }
+                        uploadBusy = false
+                        uploadStatus = "ছবি Upload হয়েছে: $uploadedUrl"
+                    }
+                } catch (e: Exception) {
+                    activity.runOnUiThread { uploadBusy = false; uploadStatus = "Upload Error: ${e.message}" }
+                }
+            }
+        }
+    }
 
     fun api(path: String, method: String = "GET", body: String? = null, key: String = adminKey): String {
         val conn = URL(API_BASE + path).openConnection() as HttpURLConnection
@@ -423,8 +483,11 @@ fun GeneratorScreen() {
                         ColorSamplePicker("Text Color", textColor) { textColor = it }
                         OutlinedTextField(fontFamily, { fontFamily = it }, label = { Text("Font Family") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(fontSize, { fontSize = it }, label = { Text("Font Size") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(logoAsset, { logoAsset = it }, label = { Text("Logo Asset / URL") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(iconAsset, { iconAsset = it }, label = { Text("Icon Asset / URL") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(logoAsset, { logoAsset = it }, label = { Text("Logo Image URL") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedButton(onClick = { uploadTarget = "logo"; imagePicker.launch("image/*") }, enabled = !uploadBusy) { Text("ফোন থেকে Logo ছবি Upload") }
+                        OutlinedTextField(iconAsset, { iconAsset = it }, label = { Text("App Icon Image URL") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedButton(onClick = { uploadTarget = "icon"; imagePicker.launch("image/*") }, enabled = !uploadBusy) { Text("ফোন থেকে App Icon Upload") }
+                        if (uploadStatus.isNotBlank()) Text(uploadStatus, style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(
                             navOrder, { navOrder = it },
                             label = { Text("Bottom Bar Order (Home, Services, Updates, Profile, Settings)") },
@@ -552,6 +615,11 @@ fun GeneratorScreen() {
                         Text("নিচের ঘরগুলো পরিবর্তন করলে Content JSON-ও স্বয়ংক্রিয়ভাবে আপডেট হবে।", style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(profileEditor.optString("name", ""), { updateProfileField("name", it) }, label = { Text("Profile Name") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(profileEditor.optString("id_number", ""), { updateProfileField("id_number", it) }, label = { Text("ID Number") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(profileEditor.optString("profile_image_url", ""), { updateProfileField("profile_image_url", it) }, label = { Text("Profile Image URL") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedButton(onClick = { uploadTarget = "profile"; imagePicker.launch("image/*") }, enabled = !uploadBusy) { Text("ফোন থেকে Profile ছবি Upload") }
+                        OutlinedTextField(profileEditor.optString("digital_id_image_url", ""), { updateProfileField("digital_id_image_url", it) }, label = { Text("Digital ID Image URL") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedButton(onClick = { uploadTarget = "digital_id"; imagePicker.launch("image/*") }, enabled = !uploadBusy) { Text("ফোন থেকে Digital ID ছবি Upload") }
+                        if (uploadStatus.isNotBlank()) Text(uploadStatus, style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField((profileEditor.optJSONObject("details") ?: JSONObject()).toString(2), { updateProfileDetails(it) }, label = { Text("Other Profile Details (JSON Object)") }, minLines = 4, modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp))
                         Text("MY PASSPORT", style = MaterialTheme.typography.titleSmall)
                         val passportEditor = try { JSONObject(editor).optJSONObject("passport") ?: JSONObject() } catch (_: Exception) { JSONObject() }
