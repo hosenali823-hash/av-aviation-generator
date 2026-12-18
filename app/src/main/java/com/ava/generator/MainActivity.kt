@@ -331,6 +331,18 @@ fun GeneratorScreen() {
             val root = JSONObject(editor)
             val profile = root.optJSONObject("profile") ?: JSONObject()
             profile.put(field, value)
+            if (field == "name") {
+                listOf("passport", "resident_id").forEach { key ->
+                    val document = root.optJSONObject(key) ?: JSONObject()
+                    document.put("name", value)
+                    root.put(key, document)
+                }
+            }
+            if (field == "id_number") {
+                val resident = root.optJSONObject("resident_id") ?: JSONObject()
+                resident.put("number", value)
+                root.put("resident_id", resident)
+            }
             root.put("profile", profile)
             editor = root.toString(2)
         } catch (e: Exception) { status = "Profile JSON ভুল: ${e.message}" }
@@ -354,6 +366,21 @@ fun GeneratorScreen() {
             val document = root.optJSONObject(sectionKey) ?: JSONObject()
             document.put(field, value)
             root.put(sectionKey, document)
+            if (field == "name") {
+                val profile = root.optJSONObject("profile") ?: JSONObject()
+                profile.put("name", value)
+                root.put("profile", profile)
+                listOf("passport", "resident_id").forEach { key ->
+                    val linked = root.optJSONObject(key) ?: JSONObject()
+                    linked.put("name", value)
+                    root.put(key, linked)
+                }
+            }
+            if (sectionKey == "resident_id" && field == "number") {
+                val profile = root.optJSONObject("profile") ?: JSONObject()
+                profile.put("id_number", value)
+                root.put("profile", profile)
+            }
             editor = root.toString(2)
         } catch (e: Exception) { status = "Document JSON ভুল: ${e.message}" }
     }
@@ -572,7 +599,6 @@ fun GeneratorScreen() {
                                             .put("name", "")
                                             .put("id_number", "")
                                             .put("profile_image_url", "")
-                                            .put("digital_id_image_url", "")
                                             .put("details", JSONObject()))
                                     }
                                     val keys = defaults.keys()
