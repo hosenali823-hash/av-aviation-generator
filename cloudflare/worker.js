@@ -644,6 +644,43 @@ async function appMedia(request, env, path) {
   return errorReply("Method not allowed.", 405);
 }
 
+async function buildMainApp(request, env) {
+  const authError = await checkAdmin(request, env);
+  if (authError) return authError;
+  if (!env.DB) return errorReply("D1 database binding DB is missing.", 503);
+  if (!env.GITHUB_TOKEN) return errorReply("GitHub token is not configured.", 503);
+
+  const row = await env.DB.prepare(
+    "SELECT data_json FROM app_published_data WHERE data_key = ?"
+  ).bind("design").first();
+  let design = {};
+  if (row) {
+    try { design = JSON.parse(row.data_json); }
+    catch { return errorReply("Published design data is invalid JSON.", 500); }
+  }
+  const iconUrl = String(design.icon_asset || "").trim();
+  const inputs = {};
+  if (iconUrl) {
+    let parsed;
+    try { parsed = new URL(iconUrl); } catch { return errorReply("App Icon URL is invalid.", 400); }
+    if (parsed.protocol !== "https:") return errorReply("App Icon URL must use HTTPS.", 400);
+    if (!/^https:\/\//i.test(iconUrl)) return errorReply("App Icon URL must use HTTPS.", 400);
+    inputs.launcher_icon_url = iconUrl;
+  }
+
+  await gh(env, "/repos/hosenali823-hash/av-aviation-app/actions/workflows/build-av-aviation-app.yml/dispatches", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ref: "main", inputs })
+  });
+  return reply({
+    success: true,
+    message: iconUrl ? "Main AV Aviation APK build queued with the published App Icon." : "Main AV Aviation APK build queued with the default launcher icon.",
+    custom_icon: Boolean(iconUrl),
+    actions_url: "https://github.com/hosenali823-hash/av-aviation-app/actions/workflows/build-av-aviation-app.yml"
+  }, 202);
+}
+
 async function buildApk(request, env) {
   if (!env.GENERATOR_ACCESS_KEY || !safeEqual(
     request.headers.get("X-Generator-Key") || "", env.GENERATOR_ACCESS_KEY
@@ -789,6 +826,7 @@ export default {
         return await appMedia(request, env, path);
       }
 
+      if (path === "/api/build-main-app" && method === "POST") return await buildMainApp(request, env);
       if (path === "/api/build" && method === "POST") return await buildApk(request, env);
       return errorReply("Not found.", 404);
     } catch (error) {
