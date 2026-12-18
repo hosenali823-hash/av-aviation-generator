@@ -212,6 +212,18 @@ fun GeneratorScreen() {
                                 root.put("resident_id", document)
                                 editor = root.toString(2)
                             }
+                            else -> if (target.startsWith("service:")) {
+                                val index = target.substringAfter(":").toIntOrNull()
+                                if (index != null) {
+                                    val root = JSONObject(editor)
+                                    val en = root.optJSONArray("items_en") ?: JSONArray()
+                                    val ar = root.optJSONArray("items_ar") ?: JSONArray()
+                                    en.optJSONObject(index)?.put("icon_url", uploadedUrl)
+                                    ar.optJSONObject(index)?.put("icon_url", uploadedUrl)
+                                    root.put("items_en", en).put("items_ar", ar).also { it.remove("items") }
+                                    editor = root.toString(2)
+                                }
+                            }
                         }
                         uploadBusy = false
                         uploadStatus = "ছবি Upload হয়েছে: $uploadedUrl"
@@ -765,6 +777,21 @@ fun GeneratorScreen() {
                                             editor = JSONObject(editor).put("items_en", editableEn).put("items_ar", editableAr).also { it.remove("items") }.toString(2)
                                         },
                                         label = { Text("Icon key (auto, person, passport, id, document, bell, settings, news, grid, flight)") },
+                                        singleLine = true, modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        OutlinedButton(onClick = { uploadTarget = "service:$itemIndex"; imagePicker.launch("image/*") }, enabled = !uploadBusy) { Text("Upload service icon/image") }
+                                        val serviceImage = itemEn.optString("icon_url", itemAr.optString("icon_url", ""))
+                                        if (serviceImage.isNotBlank()) AsyncImage(model = serviceImage, contentDescription = "Service icon preview", modifier = Modifier.size(52.dp))
+                                    }
+                                    OutlinedTextField(
+                                        value = itemEn.optString("icon_url", itemAr.optString("icon_url", "")),
+                                        onValueChange = { value ->
+                                            itemEn.put("icon_url", value.trim()); itemAr.put("icon_url", value.trim())
+                                            editableEn.put(itemIndex, itemEn); editableAr.put(itemIndex, itemAr)
+                                            editor = JSONObject(editor).put("items_en", editableEn).put("items_ar", editableAr).also { it.remove("items") }.toString(2)
+                                        },
+                                        label = { Text("Service icon/image URL") },
                                         singleLine = true, modifier = Modifier.fillMaxWidth()
                                     )
                                     OutlinedTextField(
