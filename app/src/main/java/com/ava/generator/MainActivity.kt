@@ -183,6 +183,28 @@ fun GeneratorScreen() {
         }
     }
 
+    fun updateProfileField(field: String, value: String) {
+        try {
+            val root = JSONObject(editor)
+            val profile = root.optJSONObject("profile") ?: JSONObject()
+            profile.put(field, value)
+            root.put("profile", profile)
+            editor = root.toString(2)
+        } catch (e: Exception) { status = "Profile JSON ভুল: ${e.message}" }
+    }
+
+    fun updateProfileDetails(value: String) {
+        try {
+            val root = JSONObject(editor)
+            val profile = root.optJSONObject("profile") ?: JSONObject()
+            val details = JSONTokener(value).nextValue()
+            if (details !is JSONObject) throw IllegalArgumentException("Details অবশ্যই JSON Object হতে হবে")
+            profile.put("details", details)
+            root.put("profile", profile)
+            editor = root.toString(2)
+        } catch (e: Exception) { status = "Details JSON ভুল: ${e.message}" }
+    }
+
     fun saveUser() {
         if (displayName.isBlank()) { status = "Display Name লিখুন"; return }
         if (selectedId == 0) {
@@ -436,6 +458,18 @@ fun GeneratorScreen() {
                             enabled = !loading,
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Add Editable UI Text Fields") }
+                    }
+
+                    if (section == "content") {
+                        val profileEditor = try { JSONObject(editor).optJSONObject("profile") ?: JSONObject() } catch (_: Exception) { JSONObject() }
+                        Text("PROFILE & DIGITAL ID EDITOR", style = MaterialTheme.typography.titleSmall)
+                        Text("নিচের ঘরগুলো পরিবর্তন করলে Content JSON-ও স্বয়ংক্রিয়ভাবে আপডেট হবে।", style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(profileEditor.optString("name", ""), { updateProfileField("name", it) }, label = { Text("Profile Name") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(profileEditor.optString("id_number", ""), { updateProfileField("id_number", it) }, label = { Text("ID Number") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(profileEditor.optString("profile_image_url", ""), { updateProfileField("profile_image_url", it) }, label = { Text("Profile Photo URL") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(profileEditor.optString("digital_id_image_url", ""), { updateProfileField("digital_id_image_url", it) }, label = { Text("Digital ID Image URL") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField((profileEditor.optJSONObject("details") ?: JSONObject()).toString(2), { updateProfileDetails(it) }, label = { Text("Other Profile Details (JSON Object)") }, minLines = 4, modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp))
+                        Divider()
                     }
 
                     Text(if (section == "content") "Content JSON (Object অথবা Array)" else if (section == "menu") "Menu JSON (Object অথবা Array)" else "অতিরিক্ত Design JSON")
