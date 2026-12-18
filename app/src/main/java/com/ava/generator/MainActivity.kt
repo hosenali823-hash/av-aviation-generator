@@ -326,6 +326,22 @@ fun GeneratorScreen() {
         }
     }
 
+    fun updateLocalizedJson(field: String, value: String, expectArray: Boolean) {
+        try {
+            val parsed = JSONTokener(value).nextValue()
+            if (expectArray && parsed !is JSONArray) throw IllegalArgumentException("JSON Array দিন")
+            if (!expectArray && parsed !is JSONObject) throw IllegalArgumentException("JSON Object দিন")
+            val root = try { JSONObject(editor) } catch (_: Exception) {
+                val old = JSONTokener(editor).nextValue()
+                JSONObject().apply { if (old is JSONArray) put("items", old) }
+            }
+            root.put(field, parsed)
+            editor = root.toString(2)
+        } catch (e: Exception) {
+            status = "Bilingual JSON ভুল: ${e.message}"
+        }
+    }
+
     fun updateProfileField(field: String, value: String) {
         try {
             val root = JSONObject(editor)
@@ -569,6 +585,27 @@ fun GeneratorScreen() {
                         }
                     }
 
+                    if (section == "menu") {
+                        val menuRoot = try { JSONObject(editor) } catch (_: Exception) {
+                            val old = try { JSONTokener(editor).nextValue() as? JSONArray } catch (_: Exception) { null }
+                            JSONObject().apply { if (old != null) put("items", old) }
+                        }
+                        Text("BILINGUAL MENU / القائمة باللغتين", style = MaterialTheme.typography.titleSmall)
+                        Text("প্রতিটি item-এ title ও description-এর English/Arabic মান দিন।", style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(
+                            (menuRoot.optJSONArray("items_en") ?: menuRoot.optJSONArray("items") ?: JSONArray()).toString(2),
+                            { updateLocalizedJson("items_en", it, true) },
+                            label = { Text("Menu items — English (items_en)") },
+                            minLines = 5, modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            (menuRoot.optJSONArray("items_ar") ?: JSONArray()).toString(2),
+                            { updateLocalizedJson("items_ar", it, true) },
+                            label = { Text("عناصر القائمة — العربية (items_ar)") },
+                            minLines = 5, modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
                     if (section == "content") {
                         OutlinedButton(
                             onClick = {
@@ -664,6 +701,21 @@ fun GeneratorScreen() {
                     }
 
                     if (section == "content") {
+                        val rootForSections = try { JSONObject(editor) } catch (_: Exception) { JSONObject() }
+                        Text("PAGE CONTENT / محتوى الصفحات", style = MaterialTheme.typography.titleSmall)
+                        Text("প্রতিটি পেজের Title, Description, Button Text দুই ভাষায় দিন। Sections JSON-এ key অনুযায়ী পেজের তথ্য রাখুন।", style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(
+                            (rootForSections.optJSONObject("sections_en") ?: rootForSections.optJSONObject("sections") ?: JSONObject()).toString(2),
+                            { updateLocalizedJson("sections_en", it, false) },
+                            label = { Text("All page content — English (sections_en)") },
+                            minLines = 4, modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            (rootForSections.optJSONObject("sections_ar") ?: JSONObject()).toString(2),
+                            { updateLocalizedJson("sections_ar", it, false) },
+                            label = { Text("محتوى جميع الصفحات — العربية (sections_ar)") },
+                            minLines = 4, modifier = Modifier.fillMaxWidth()
+                        )
                         val profileEditor = try { JSONObject(editor).optJSONObject("profile") ?: JSONObject() } catch (_: Exception) { JSONObject() }
                         Text("BILINGUAL UI TEXT / النصوص باللغتين", style = MaterialTheme.typography.titleSmall)
                         val bilingualRoot = try { JSONObject(editor) } catch (_: Exception) { JSONObject() }
