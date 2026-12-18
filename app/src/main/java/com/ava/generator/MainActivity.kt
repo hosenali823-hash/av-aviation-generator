@@ -65,11 +65,11 @@ fun GeneratorScreen() {
     var editor by remember { mutableStateOf("{}") }
     var lastLoaded by remember { mutableStateOf("{}") }
     var designName by remember { mutableStateOf("") }
-    var primaryColor by remember { mutableStateOf("#1565C0") }
-    var secondaryColor by remember { mutableStateOf("#0D47A1") }
+    var primaryColor by remember { mutableStateOf("#00854A") }
+    var secondaryColor by remember { mutableStateOf("#006B45") }
     var backgroundColor by remember { mutableStateOf("#FFFFFF") }
     var surfaceColor by remember { mutableStateOf("#FFFFFF") }
-    var textColor by remember { mutableStateOf("#202124") }
+    var textColor by remember { mutableStateOf("#1B2B24") }
     var fontFamily by remember { mutableStateOf("default") }
     var fontSize by remember { mutableStateOf("14") }
     var logoAsset by remember { mutableStateOf("") }
@@ -140,11 +140,11 @@ fun GeneratorScreen() {
             lastLoaded = editor
             if (section == "design" && data is JSONObject) {
                 designName = data.optString("app_name", "")
-                primaryColor = data.optString("primary_color", "#1565C0")
-                secondaryColor = data.optString("secondary_color", "#0D47A1")
-                backgroundColor = data.optString("background_color", "#FFFFFF")
+                primaryColor = data.optString("primary_color", "#00854A")
+                secondaryColor = data.optString("secondary_color", "#006B45")
+                backgroundColor = data.optString("background_color", "#F7F9F7")
                 surfaceColor = data.optString("surface_color", "#FFFFFF")
-                textColor = data.optString("text_color", "#202124")
+                textColor = data.optString("text_color", "#1B2B24")
                 fontFamily = data.optString("font_family", "default")
                 fontSize = data.optString("font_size", "14")
                 logoAsset = data.optString("logo_asset", "")
