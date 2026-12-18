@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
@@ -30,11 +31,8 @@ fun GeneratorScreen() {
     val activity = LocalContext.current as ComponentActivity
 
     var adminKey by remember { mutableStateOf("") }
-    var generatorKey by remember { mutableStateOf("") }
-    var appName by remember { mutableStateOf("My App") }
-    var config by remember { mutableStateOf("{}") }
     var adminVerified by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("Admin Key দিয়ে প্রবেশ করুন") }
+    var status by remember { mutableStateOf("Generator Admin Key দিয়ে প্রবেশ করুন") }
     var users by remember { mutableStateOf("") }
     var publishedData by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
@@ -46,8 +44,7 @@ fun GeneratorScreen() {
         path: String,
         method: String = "GET",
         body: String? = null,
-        admin: String? = null,
-        buildKey: String? = null
+        admin: String? = null
     ): String {
         val connection =
             URL(baseUrl + path).openConnection() as HttpURLConnection
@@ -70,12 +67,6 @@ fun GeneratorScreen() {
             if (admin != null) {
                 connection.setRequestProperty(
                     "X-Generator-Admin-Key", admin
-                )
-            }
-
-            if (buildKey != null) {
-                connection.setRequestProperty(
-                    "X-Generator-Key", buildKey
                 )
             }
 
@@ -118,7 +109,8 @@ fun GeneratorScreen() {
                     value = adminKey,
                     onValueChange = { adminKey = it },
                     label = { Text("Generator Admin Key") },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
                 )
 
                 Button(
@@ -129,10 +121,23 @@ fun GeneratorScreen() {
 
                         thread {
                             try {
-                                request(
-                                    "/api/admin/check",
+                                val result = request(
+                                    path = "/api/admin/check",
+                                    method = "POST",
+                                    body = "{}",
                                     admin = adminKey
                                 )
+
+                                val json = JSONObject(result)
+
+                                if (!json.optBoolean("success", false)) {
+                                    throw Exception(
+                                        json.optString(
+                                            "message",
+                                            "Admin authentication failed"
+                                        )
+                                    )
+                                }
 
                                 activity.runOnUiThread {
                                     adminVerified = true
@@ -151,29 +156,9 @@ fun GeneratorScreen() {
                     Text("Admin Login")
                 }
             } else {
-                Text("Admin Dashboard",
-                    style = MaterialTheme.typography.titleLarge)
-
-                OutlinedTextField(
-                    value = appName,
-                    onValueChange = { appName = it },
-                    label = { Text("App Name") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = generatorKey,
-                    onValueChange = { generatorKey = it },
-                    label = { Text("Generator Access Key") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = config,
-                    onValueChange = { config = it },
-                    label = { Text("Configuration JSON") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 5
+                Text(
+                    "Admin Dashboard",
+                    style = MaterialTheme.typography.titleLarge
                 )
 
                 Button(
@@ -185,7 +170,7 @@ fun GeneratorScreen() {
                         thread {
                             try {
                                 val result = request(
-                                    "/api/admin/users",
+                                    path = "/api/admin/users",
                                     admin = adminKey
                                 )
 
@@ -201,13 +186,15 @@ fun GeneratorScreen() {
                                 }
                             }
                         }
-                    }
+                    },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Load Generator Users")
                 }
 
                 if (users.isNotEmpty()) {
-                    Text("Users: $users")
+                    Text("Users:")
+                    Text(users)
                 }
 
                 Button(
@@ -219,7 +206,7 @@ fun GeneratorScreen() {
                         thread {
                             try {
                                 val result = request(
-                                    "/api/admin/published-data",
+                                    path = "/api/admin/published-data",
                                     admin = adminKey
                                 )
 
@@ -235,26 +222,34 @@ fun GeneratorScreen() {
                                 }
                             }
                         }
-                    }
+                    },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Load Published Data")
                 }
 
                 if (publishedData.isNotEmpty()) {
-                    Text("Published Data: $publishedData")
+                    Text("Published Data:")
+                    Text(publishedData)
                 }
 
                 Button(
+                    enabled = !loading,
                     onClick = {
                         adminVerified = false
                         adminKey = ""
                         users = ""
                         publishedData = ""
                         status = "Admin Login করুন"
-                    }
+                    },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Logout")
                 }
+            }
+
+            if (loading) {
+                CircularProgressIndicator()
             }
 
             Text(status)
