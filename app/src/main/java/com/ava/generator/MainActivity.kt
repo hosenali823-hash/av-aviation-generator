@@ -645,6 +645,48 @@ fun GeneratorScreen() {
                             val old = try { JSONTokener(editor).nextValue() as? JSONArray } catch (_: Exception) { null }
                             JSONObject().apply { if (old != null) put("items", old) }
                         }
+                        Text("PAGE APPEARANCE / تصميم الصفحات", style = MaterialTheme.typography.titleSmall)
+                        Text("প্রতিটি পেজের রং, Layout, Button Size ও Position আলাদাভাবে সেট করুন।", style = MaterialTheme.typography.bodySmall)
+                        val pageSettings = menuRoot.optJSONObject("page_settings") ?: JSONObject()
+                        listOf("services" to "Services", "family" to "Family", "worker" to "Worker", "other" to "Other").forEach { (pageKey, pageLabel) ->
+                            val cfg = pageSettings.optJSONObject(pageKey) ?: JSONObject()
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(pageLabel, fontWeight = FontWeight.SemiBold)
+                                    listOf("background_color" to "Page background HEX", "header_color" to "Page title color HEX", "button_color" to "Button background HEX", "text_color" to "Button text/icon HEX").forEach { (field, label) ->
+                                        OutlinedTextField(value = cfg.optString(field), onValueChange = { value ->
+                                            cfg.put(field, value.trim()); pageSettings.put(pageKey, cfg)
+                                            editor = JSONObject(editor).put("page_settings", pageSettings).toString(2)
+                                        }, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        listOf("grid", "list").forEach { value ->
+                                            OutlinedButton(onClick = {
+                                                cfg.put("layout", value); pageSettings.put(pageKey, cfg)
+                                                editor = JSONObject(editor).put("page_settings", pageSettings).toString(2)
+                                                status = "$pageLabel layout: $value — Publish করুন।"
+                                            }, modifier = Modifier.weight(1f)) { Text(if (cfg.optString("layout", if (pageKey == "services") "grid" else "list") == value) "✓ $value" else value) }
+                                        }
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        listOf("small", "medium", "large").forEach { value ->
+                                            OutlinedButton(onClick = {
+                                                cfg.put("button_size", value); pageSettings.put(pageKey, cfg)
+                                                editor = JSONObject(editor).put("page_settings", pageSettings).toString(2)
+                                            }, modifier = Modifier.weight(1f)) { Text(if (cfg.optString("button_size", "medium") == value) "✓ $value" else value) }
+                                        }
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        listOf("start", "center", "end").forEach { value ->
+                                            OutlinedButton(onClick = {
+                                                cfg.put("button_position", value); pageSettings.put(pageKey, cfg)
+                                                editor = JSONObject(editor).put("page_settings", pageSettings).toString(2)
+                                            }, modifier = Modifier.weight(1f)) { Text(if (cfg.optString("button_position", "center") == value) "✓ $value" else value) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         Text("SERVICE PAGE LAYOUT & BUTTON POSITION", style = MaterialTheme.typography.titleSmall)
                         Text("মূল App-এর Services পেজে বাটনের বিন্যাস বেছে নিন।", style = MaterialTheme.typography.bodySmall)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
