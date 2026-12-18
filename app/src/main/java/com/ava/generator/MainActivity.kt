@@ -1057,6 +1057,38 @@ fun GeneratorScreen() {
                                 label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth()
                             )
                         }
+                        listOf(
+                            "profile_text_color" to "Profile name / ID text color",
+                            "profile_subtitle_color" to "Profile username text color",
+                            "document_text_color" to "Passport / Resident ID text color",
+                            "digital_id_text_color" to "Digital ID text color"
+                        ).forEach { (key, label) ->
+                            OutlinedTextField(
+                                value = profileSettings.optString(key),
+                                onValueChange = { value ->
+                                    val root = JSONObject(editor)
+                                    val settings = root.optJSONObject("profile_settings") ?: JSONObject()
+                                    settings.put(key, value.trim()); root.put("profile_settings", settings)
+                                    editor = root.toString(2)
+                                },
+                                label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        listOf(
+                            "show_profile_photo" to "Show Profile Photo",
+                            "show_profile_username" to "Show Username",
+                            "show_profile_id_number" to "Show ID Number in Header"
+                        ).forEach { (key, label) ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = profileSettings.optBoolean(key, true), onCheckedChange = { checked ->
+                                    val root = JSONObject(editor)
+                                    val settings = root.optJSONObject("profile_settings") ?: JSONObject()
+                                    settings.put(key, checked); root.put("profile_settings", settings)
+                                    editor = root.toString(2)
+                                })
+                                Text(label)
+                            }
+                        }
                         OutlinedTextField(
                             value = profileSettings.optString("section_order", "passport,resident_id,details,digital_id"),
                             onValueChange = { value ->
