@@ -174,7 +174,7 @@ fun GeneratorScreen() {
     var buildKey by remember { mutableStateOf("") }
     var buildStatus by remember { mutableStateOf("") }
     var buildBusy by remember { mutableStateOf(false) }
-    var navOrder by remember { mutableStateOf("Home, Services, Updates, Profile, Settings") }
+    var navOrder by remember { mutableStateOf("Home, Services, Family, Worker, Other") }
     var uploadTarget by remember { mutableStateOf("") }
     var uploadStatus by remember { mutableStateOf("") }
     var uploadBusy by remember { mutableStateOf(false) }
@@ -290,6 +290,7 @@ fun GeneratorScreen() {
                 logoAsset = data.optString("logo_asset", "")
                 iconAsset = data.optString("icon_asset", "")
                 navOrder = data.optJSONArray("nav_order")?.let { a -> (0 until a.length()).map { a.optString(it) }.joinToString(", ") } ?: navOrder
+                if (navOrder.isBlank() || navOrder == "Home, Services, Updates, Profile, Settings") navOrder = "Home, Services, Family, Worker, Other"
             }
         }
     }
@@ -308,7 +309,7 @@ fun GeneratorScreen() {
                     put("font_size", fontSize.trim())
                     put("logo_asset", logoAsset.trim())
                     put("icon_asset", iconAsset.trim())
-                    put("nav_order", JSONArray(navOrder.split(",").map { it.trim() }.filter { it in listOf("Home", "Services", "Updates", "Profile", "Settings") }.distinct()))
+                    put("nav_order", JSONArray(navOrder.split(",").map { it.trim() }.filter { it in listOf("Home", "Services", "Family", "Worker", "Other") }.distinct()))
                 }
             } else {
                 val parsed = JSONTokener(editor).nextValue()
@@ -505,7 +506,7 @@ fun GeneratorScreen() {
                         if (uploadStatus.isNotBlank()) Text(uploadStatus, style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(
                             navOrder, { navOrder = it },
-                            label = { Text("Bottom Bar Order (Home, Services, Updates, Profile, Settings)") },
+                            label = { Text("Bottom Bar Order (Home, Services, Family, Worker, Other)") },
                             supportingText = { Text("কমা দিয়ে নাম লিখে বারের ক্রম নির্ধারণ করুন। অপ্রয়োজনীয় নাম বাদ দিন।") },
                             modifier = Modifier.fillMaxWidth()
                         )
