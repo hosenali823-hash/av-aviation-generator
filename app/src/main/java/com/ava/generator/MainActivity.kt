@@ -205,6 +205,16 @@ fun GeneratorScreen() {
         } catch (e: Exception) { status = "Details JSON ভুল: ${e.message}" }
     }
 
+    fun updateDocumentField(sectionKey: String, field: String, value: String) {
+        try {
+            val root = JSONObject(editor)
+            val document = root.optJSONObject(sectionKey) ?: JSONObject()
+            document.put(field, value)
+            root.put(sectionKey, document)
+            editor = root.toString(2)
+        } catch (e: Exception) { status = "Document JSON ভুল: ${e.message}" }
+    }
+
     fun saveUser() {
         if (displayName.isBlank()) { status = "Display Name লিখুন"; return }
         if (selectedId == 0) {
@@ -377,6 +387,7 @@ fun GeneratorScreen() {
                                         put("nav_services", "Services")
                                         put("nav_updates", "Updates")
                                         put("nav_profile", "Profile")
+                                        put("nav_settings", "Settings")
                                         put("header_tagline", "AVIATION SERVICES")
                                         put("header_welcome", "Welcome")
                                         put("header_workspace_description", "Your aviation service workspace")
@@ -466,9 +477,23 @@ fun GeneratorScreen() {
                         Text("নিচের ঘরগুলো পরিবর্তন করলে Content JSON-ও স্বয়ংক্রিয়ভাবে আপডেট হবে।", style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(profileEditor.optString("name", ""), { updateProfileField("name", it) }, label = { Text("Profile Name") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(profileEditor.optString("id_number", ""), { updateProfileField("id_number", it) }, label = { Text("ID Number") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(profileEditor.optString("profile_image_url", ""), { updateProfileField("profile_image_url", it) }, label = { Text("Profile Photo URL") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(profileEditor.optString("digital_id_image_url", ""), { updateProfileField("digital_id_image_url", it) }, label = { Text("Digital ID Image URL") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField((profileEditor.optJSONObject("details") ?: JSONObject()).toString(2), { updateProfileDetails(it) }, label = { Text("Other Profile Details (JSON Object)") }, minLines = 4, modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp))
+                        Text("MY PASSPORT", style = MaterialTheme.typography.titleSmall)
+                        val passportEditor = try { JSONObject(editor).optJSONObject("passport") ?: JSONObject() } catch (_: Exception) { JSONObject() }
+                        OutlinedTextField(passportEditor.optString("number", ""), { updateDocumentField("passport", "number", it) }, label = { Text("Passport Number") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(passportEditor.optString("name", ""), { updateDocumentField("passport", "name", it) }, label = { Text("Passport Name") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(passportEditor.optString("issue_date", ""), { updateDocumentField("passport", "issue_date", it) }, label = { Text("Passport Issue Date") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(passportEditor.optString("expiry_date", ""), { updateDocumentField("passport", "expiry_date", it) }, label = { Text("Passport Expiry Date") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(passportEditor.optString("nationality", ""), { updateDocumentField("passport", "nationality", it) }, label = { Text("Passport Nationality") }, modifier = Modifier.fillMaxWidth())
+                        Divider()
+                        Text("MY RESIDENT ID", style = MaterialTheme.typography.titleSmall)
+                        val residentEditor = try { JSONObject(editor).optJSONObject("resident_id") ?: JSONObject() } catch (_: Exception) { JSONObject() }
+                        OutlinedTextField(residentEditor.optString("number", ""), { updateDocumentField("resident_id", "number", it) }, label = { Text("Resident ID Number") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(residentEditor.optString("name", ""), { updateDocumentField("resident_id", "name", it) }, label = { Text("Resident ID Name") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(residentEditor.optString("issue_date", ""), { updateDocumentField("resident_id", "issue_date", it) }, label = { Text("Resident ID Issue Date") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(residentEditor.optString("expiry_date", ""), { updateDocumentField("resident_id", "expiry_date", it) }, label = { Text("Resident ID Expiry Date") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(residentEditor.optString("nationality", ""), { updateDocumentField("resident_id", "nationality", it) }, label = { Text("Resident ID Nationality") }, modifier = Modifier.fillMaxWidth())
+                        Text("ছবি সরাসরি Upload সুবিধা Worker API আপডেটের পর যোগ হবে।", style = MaterialTheme.typography.bodySmall)
                         Divider()
                     }
 
