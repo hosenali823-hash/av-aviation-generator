@@ -176,6 +176,9 @@ fun GeneratorScreen() {
     var buildBusy by remember { mutableStateOf(false) }
     var navOrder by remember { mutableStateOf("Home, Services, Family, Worker, Other") }
     var navVisible by remember { mutableStateOf(setOf("Home", "Services", "Family", "Worker", "Other")) }
+    var showHeaderLogo by remember { mutableStateOf(true) }
+    var showRefreshButton by remember { mutableStateOf(true) }
+    var showLogoutButton by remember { mutableStateOf(true) }
     var uploadTarget by remember { mutableStateOf("") }
     var uploadStatus by remember { mutableStateOf("") }
     var uploadBusy by remember { mutableStateOf(false) }
@@ -293,6 +296,9 @@ fun GeneratorScreen() {
                 navOrder = data.optJSONArray("nav_order")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it in listOf("Home", "Services", "Family", "Worker", "Other") }.distinct().joinToString(", ") }?.takeIf { it.isNotBlank() } ?: "Home, Services, Family, Worker, Other"
                 navVisible = data.optJSONArray("nav_visibility")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it in listOf("Home", "Services", "Family", "Worker", "Other") }.toSet() } ?: setOf("Home", "Services", "Family", "Worker", "Other")
                 if (navVisible.isEmpty()) navVisible = setOf("Home")
+                showHeaderLogo = data.optBoolean("show_header_logo", true)
+                showRefreshButton = data.optBoolean("show_refresh_button", true)
+                showLogoutButton = data.optBoolean("show_logout_button", true)
             }
         }
     }
@@ -315,6 +321,9 @@ fun GeneratorScreen() {
                     val orderedTabs = navOrder.split(",").map { it.trim() }.filter { it in allowedTabs }.distinct()
                     put("nav_order", JSONArray(orderedTabs + allowedTabs.filter { it !in orderedTabs }))
                     put("nav_visibility", JSONArray(navVisible.ifEmpty { setOf("Home") }.toList()))
+                    put("show_header_logo", showHeaderLogo)
+                    put("show_refresh_button", showRefreshButton)
+                    put("show_logout_button", showLogoutButton)
                 }
             } else {
                 val parsed = JSONTokener(editor).nextValue()
@@ -564,6 +573,20 @@ fun GeneratorScreen() {
                         OutlinedButton(onClick = { uploadTarget = "icon"; imagePicker.launch("image/*") }, enabled = !uploadBusy) { Text("ফোন থেকে App Icon Upload") }
                         if (iconAsset.isNotBlank()) AsyncImage(model = iconAsset, contentDescription = "App icon preview", modifier = Modifier.size(88.dp))
                         if (uploadStatus.isNotBlank()) Text(uploadStatus, style = MaterialTheme.typography.bodySmall)
+                        Text("HEADER CONTROLS / إعدادات رأس التطبيق", style = MaterialTheme.typography.titleSmall)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(showHeaderLogo, { showHeaderLogo = it })
+                            Text("Show App Logo")
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(showRefreshButton, { showRefreshButton = it })
+                            Text("Show Refresh Button")
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(showLogoutButton, { showLogoutButton = it })
+                            Text("Show Logout Button")
+                        }
+                        Text("Settings button remains visible so app settings are always accessible.", style = MaterialTheme.typography.bodySmall)
                         Text("BOTTOM NAVIGATION / ترتيب الشريط السفلي", style = MaterialTheme.typography.titleSmall)
                         Text("যে অপশন দেখাতে চান সেগুলো চালু রাখুন। ↑ ↓ দিয়ে ক্রম পরিবর্তন করুন।", style = MaterialTheme.typography.bodySmall)
                         val allowedTabs = listOf("Home", "Services", "Family", "Worker", "Other")
