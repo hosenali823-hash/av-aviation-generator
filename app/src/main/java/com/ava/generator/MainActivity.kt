@@ -683,6 +683,55 @@ fun GeneratorScreen() {
                             label = { Text("عناصر القائمة — العربية (items_ar)") },
                             minLines = 5, modifier = Modifier.fillMaxWidth()
                         )
+                        Text("MENU ITEM ORDER & VISIBILITY", style = MaterialTheme.typography.titleSmall)
+                        val editableEn = menuRoot.optJSONArray("items_en") ?: menuRoot.optJSONArray("items") ?: JSONArray()
+                        val editableAr = menuRoot.optJSONArray("items_ar") ?: JSONArray()
+                        val itemCount = maxOf(editableEn.length(), editableAr.length())
+                        if (itemCount == 0) Text("এখনও কোনো Menu Item নেই। উপরের ফর্ম থেকে যোগ করুন।", style = MaterialTheme.typography.bodySmall)
+                        for (itemIndex in 0 until itemCount) {
+                            val itemEn = editableEn.optJSONObject(itemIndex) ?: JSONObject()
+                            val itemAr = editableAr.optJSONObject(itemIndex) ?: JSONObject()
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("${itemIndex + 1}. " + itemEn.optString("title").ifBlank { itemAr.optString("title", "Untitled") }, fontWeight = FontWeight.SemiBold)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Visible", modifier = Modifier.weight(1f))
+                                        Checkbox(checked = itemEn.optBoolean("visible", itemAr.optBoolean("visible", true)), onCheckedChange = { visible ->
+                                            itemEn.put("visible", visible); itemAr.put("visible", visible)
+                                            editableEn.put(itemIndex, itemEn); editableAr.put(itemIndex, itemAr)
+                                            val root = JSONObject(editor).put("items_en", editableEn).put("items_ar", editableAr)
+                                            root.remove("items"); editor = root.toString(2)
+                                        })
+                                        TextButton(onClick = {
+                                            if (itemIndex > 0) {
+                                                val prevEn = editableEn.opt(itemIndex - 1); val prevAr = editableAr.opt(itemIndex - 1)
+                                                editableEn.put(itemIndex - 1, itemEn); editableEn.put(itemIndex, prevEn)
+                                                editableAr.put(itemIndex - 1, itemAr); editableAr.put(itemIndex, prevAr)
+                                                val root = JSONObject(editor).put("items_en", editableEn).put("items_ar", editableAr)
+                                                root.remove("items"); editor = root.toString(2)
+                                            }
+                                        }, enabled = itemIndex > 0) { Text("↑") }
+                                        TextButton(onClick = {
+                                            if (itemIndex < itemCount - 1) {
+                                                val nextEn = editableEn.opt(itemIndex + 1); val nextAr = editableAr.opt(itemIndex + 1)
+                                                editableEn.put(itemIndex + 1, itemEn); editableEn.put(itemIndex, nextEn)
+                                                editableAr.put(itemIndex + 1, itemAr); editableAr.put(itemIndex, nextAr)
+                                                val root = JSONObject(editor).put("items_en", editableEn).put("items_ar", editableAr)
+                                                root.remove("items"); editor = root.toString(2)
+                                            }
+                                        }, enabled = itemIndex < itemCount - 1) { Text("↓") }
+                                        TextButton(onClick = {
+                                            val newEn = JSONArray(); val newAr = JSONArray()
+                                            for (i in 0 until editableEn.length()) if (i != itemIndex) newEn.put(editableEn.opt(i))
+                                            for (i in 0 until editableAr.length()) if (i != itemIndex) newAr.put(editableAr.opt(i))
+                                            val root = JSONObject(editor).put("items_en", newEn).put("items_ar", newAr)
+                                            root.remove("items"); editor = root.toString(2)
+                                            status = "Menu item মুছে ফেলা হয়েছে। Publish করুন।"
+                                        }) { Text("Delete") }
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     if (section == "content") {
