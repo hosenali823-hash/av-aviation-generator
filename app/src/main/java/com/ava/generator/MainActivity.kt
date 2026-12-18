@@ -197,13 +197,6 @@ fun GeneratorScreen() {
                                 root.put("profile", profile)
                                 editor = root.toString(2)
                             }
-                            "digital_id" -> {
-                                val root = JSONObject(editor)
-                                val profile = root.optJSONObject("profile") ?: JSONObject()
-                                profile.put("digital_id_image_url", uploadedUrl)
-                                root.put("profile", profile)
-                                editor = root.toString(2)
-                            }
                             "resident_id" -> {
                                 val root = JSONObject(editor)
                                 val document = root.optJSONObject("resident_id") ?: JSONObject()
@@ -572,7 +565,7 @@ fun GeneratorScreen() {
                                         put("profile_details_heading", "Personal Information")
                                         put("profile_view_digital_id", "View Digital ID")
                                         put("profile_digital_id", "Digital ID")
-                                        put("profile_digital_id_missing", "Digital ID image has not been added.")
+                                        put("profile_digital_id_missing", "Digital ID preview is generated automatically from profile information.")
                                     }
                                     if (!root.has("profile")) {
                                         root.put("profile", JSONObject()
@@ -643,9 +636,7 @@ fun GeneratorScreen() {
                         OutlinedTextField(profileEditor.optString("profile_image_url", ""), { updateProfileField("profile_image_url", it) }, label = { Text("Profile Image URL") }, modifier = Modifier.fillMaxWidth())
                         OutlinedButton(onClick = { uploadTarget = "profile"; imagePicker.launch("image/*") }, enabled = !uploadBusy) { Text("ফোন থেকে Profile ছবি Upload") }
                         if (profileEditor.optString("profile_image_url").isNotBlank()) AsyncImage(model = profileEditor.optString("profile_image_url"), contentDescription = "Profile photo preview", modifier = Modifier.size(104.dp))
-                        OutlinedTextField(profileEditor.optString("digital_id_image_url", ""), { updateProfileField("digital_id_image_url", it) }, label = { Text("Digital ID Image URL") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedButton(onClick = { uploadTarget = "digital_id"; imagePicker.launch("image/*") }, enabled = !uploadBusy) { Text("ফোন থেকে Digital ID ছবি Upload") }
-                        if (profileEditor.optString("digital_id_image_url").isNotBlank()) AsyncImage(model = profileEditor.optString("digital_id_image_url"), contentDescription = "Digital ID image preview", modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp))
+                        Text("Digital ID কার্ড Profile Name, ID Number, Profile Photo এবং Resident ID তথ্য থেকে স্বয়ংক্রিয়ভাবে তৈরি হবে। আলাদা কার্ডের ছবি Upload করতে হবে না।", style = MaterialTheme.typography.bodySmall)
                         if (uploadStatus.isNotBlank()) Text(uploadStatus, style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField((profileEditor.optJSONObject("details") ?: JSONObject()).toString(2), { updateProfileDetails(it) }, label = { Text("Other Profile Details (JSON Object)") }, minLines = 4, modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp))
                         Text("MY PASSPORT", style = MaterialTheme.typography.titleSmall)
