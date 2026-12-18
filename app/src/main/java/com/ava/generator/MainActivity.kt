@@ -116,7 +116,7 @@ private fun startApkBuild(appName: String, key: String): String {
 @Composable
 private fun ColorSamplePicker(label: String, selected: String, onSelect: (String) -> Unit) {
     val samples = listOf(
-        "Absher Green" to "#00854A", "Deep Green" to "#006B45",
+        "Absher Green" to "#00663D", "Deep Green" to "#006B45",
         "Navy" to "#123B5D", "Blue" to "#1565C0", "Teal" to "#008C95",
         "Purple" to "#6750A4", "Red" to "#B3261E", "Orange" to "#C65D18",
         "White" to "#FFFFFF", "Page Gray" to "#ECEFF1", "Light Gray" to "#F3F5F4",
@@ -162,7 +162,7 @@ fun GeneratorScreen() {
     var editor by remember { mutableStateOf("{}") }
     var lastLoaded by remember { mutableStateOf("{}") }
     var designName by remember { mutableStateOf("") }
-    var primaryColor by remember { mutableStateOf("#00854A") }
+    var primaryColor by remember { mutableStateOf("#00663D") }
     var secondaryColor by remember { mutableStateOf("#006B45") }
     var backgroundColor by remember { mutableStateOf("#ECEFF1") }
     var surfaceColor by remember { mutableStateOf("#FFFFFF") }
@@ -280,7 +280,7 @@ fun GeneratorScreen() {
             lastLoaded = editor
             if (section == "design" && data is JSONObject) {
                 designName = data.optString("app_name", "")
-                primaryColor = data.optString("primary_color", "#00854A")
+                primaryColor = data.optString("primary_color", "#00663D")
                 secondaryColor = data.optString("secondary_color", "#006B45")
                 backgroundColor = data.optString("background_color", "#ECEFF1").let { if (it.equals("#FFFFFF", true) || it.equals("#F7F9F7", true)) "#ECEFF1" else it }
                 surfaceColor = data.optString("surface_color", "#FFFFFF")
