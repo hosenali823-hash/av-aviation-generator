@@ -497,9 +497,11 @@ fun GeneratorScreen() {
                         ColorSamplePicker("Text Color", textColor) { textColor = it }
                         OutlinedTextField(fontFamily, { fontFamily = it }, label = { Text("Font Family") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(fontSize, { fontSize = it }, label = { Text("Font Size") }, modifier = Modifier.fillMaxWidth())
+                        Text("ডিফল্ট AV Aviation লোগো থাকবে। চাইলে এখানে URL দিন অথবা ফোন থেকে নিজের লোগো Upload করুন।", style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(logoAsset, { logoAsset = it }, label = { Text("Logo Image URL") }, modifier = Modifier.fillMaxWidth())
                         OutlinedButton(onClick = { uploadTarget = "logo"; imagePicker.launch("image/*") }, enabled = !uploadBusy) { Text("ফোন থেকে Logo ছবি Upload") }
                         if (logoAsset.isNotBlank()) AsyncImage(model = logoAsset, contentDescription = "App logo preview", modifier = Modifier.size(88.dp))
+                        Text("ডিফল্ট AV Aviation App Icon থাকবে। পরে নিজের পছন্দমতো পরিবর্তন করতে পারবেন।", style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(iconAsset, { iconAsset = it }, label = { Text("App Icon Image URL") }, modifier = Modifier.fillMaxWidth())
                         OutlinedButton(onClick = { uploadTarget = "icon"; imagePicker.launch("image/*") }, enabled = !uploadBusy) { Text("ফোন থেকে App Icon Upload") }
                         if (iconAsset.isNotBlank()) AsyncImage(model = iconAsset, contentDescription = "App icon preview", modifier = Modifier.size(88.dp))
