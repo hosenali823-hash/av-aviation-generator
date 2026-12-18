@@ -1089,6 +1089,35 @@ fun GeneratorScreen() {
                                 Text(label)
                             }
                         }
+                        Text("PROFILE SIZE / CORNER / ALIGNMENT", style = MaterialTheme.typography.titleSmall)
+                        listOf(
+                            "profile_card_radius" to "Profile header corner radius (dp)",
+                            "profile_card_padding" to "Profile header inner padding (dp)",
+                            "profile_photo_size" to "Profile photo size (dp)",
+                            "profile_name_size" to "Profile name text size (sp)",
+                            "document_card_radius" to "Document card corner radius (dp)",
+                            "document_card_padding" to "Document card inner padding (dp)",
+                            "digital_id_radius" to "Digital ID corner radius (dp)",
+                            "digital_id_padding" to "Digital ID inner padding (dp)"
+                        ).forEach { (key, label) ->
+                            OutlinedTextField(value = profileSettings.optString(key), onValueChange = { value ->
+                                val root = JSONObject(editor)
+                                val settings = root.optJSONObject("profile_settings") ?: JSONObject()
+                                settings.put(key, value.filter { it.isDigit() }); root.put("profile_settings", settings)
+                                editor = root.toString(2)
+                            }, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        }
+                        listOf(
+                            "profile_content_alignment" to "Profile content alignment (start/center/end)",
+                            "profile_photo_alignment" to "Profile photo alignment (start/center/end)"
+                        ).forEach { (key, label) ->
+                            OutlinedTextField(value = profileSettings.optString(key, "center"), onValueChange = { value ->
+                                val root = JSONObject(editor)
+                                val settings = root.optJSONObject("profile_settings") ?: JSONObject()
+                                settings.put(key, value.trim().lowercase()); root.put("profile_settings", settings)
+                                editor = root.toString(2)
+                            }, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        }
                         OutlinedTextField(
                             value = profileSettings.optString("section_order", "passport,resident_id,details,digital_id"),
                             onValueChange = { value ->
