@@ -189,8 +189,20 @@ fun GeneratorScreen() {
                         when (target) {
                             "logo" -> logoAsset = uploadedUrl
                             "icon" -> iconAsset = uploadedUrl
-                            "profile" -> updateProfileField("profile_image_url", uploadedUrl)
-                            "digital_id" -> updateProfileField("digital_id_image_url", uploadedUrl)
+                            "profile" -> {
+                                val root = JSONObject(editor)
+                                val profile = root.optJSONObject("profile") ?: JSONObject()
+                                profile.put("profile_image_url", uploadedUrl)
+                                root.put("profile", profile)
+                                editor = root.toString(2)
+                            }
+                            "digital_id" -> {
+                                val root = JSONObject(editor)
+                                val profile = root.optJSONObject("profile") ?: JSONObject()
+                                profile.put("digital_id_image_url", uploadedUrl)
+                                root.put("profile", profile)
+                                editor = root.toString(2)
+                            }
                         }
                         uploadBusy = false
                         uploadStatus = "ছবি Upload হয়েছে: $uploadedUrl"
