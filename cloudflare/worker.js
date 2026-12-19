@@ -819,6 +819,22 @@ export default {
       if (path === "/api/admin/users") return await adminUsers(request, env, url);
       if (path === "/api/admin/published-data") return await adminPublishedData(request, env, url);
 
+      if (path === "/api/public/design" && method === "GET") {
+        if (!env.DB) return errorReply("D1 database binding DB is missing.", 503);
+        const row = await env.DB.prepare(
+          "SELECT data_json, updated_at FROM app_published_data WHERE data_key = ?"
+        ).bind("design").first();
+        let data = {};
+        if (row) {
+          try { data = JSON.parse(row.data_json); }
+          catch { return errorReply("Published design data is invalid JSON.", 500); }
+        }
+        const allowed = ["app_name", "logo_asset"];
+        const design = {};
+        for (const field of allowed) if (typeof data?.[field] === "string") design[field] = data[field];
+        return reply({ success: true, ...design, updated_at: row?.updated_at || null });
+      }
+
       if (path === "/api/app/login" && method === "POST") return await appLogin(request, env);
       if (path === "/api/app/design" && method === "GET") return await appPublishedData(request, env, "design");
       if (path === "/api/app/content" && method === "GET") return await appPublishedData(request, env, "content");
