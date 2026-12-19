@@ -3,6 +3,11 @@ name: Build AV Aviation APK
 
 on:
   workflow_dispatch:
+    inputs:
+      app_name:
+        description: "App name from the Generator build request"
+        required: false
+        type: string
   push:
     branches:
       - main
