@@ -1037,6 +1037,21 @@ fun GeneratorScreen() {
                             label = { Text("محتوى جميع الصفحات — العربية (sections_ar)") },
                             minLines = 4, modifier = Modifier.fillMaxWidth()
                         )
+                        Text("DEDICATED PROFILE DETAIL PAGES / صفحات تفاصيل الملف الشخصي", style = MaterialTheme.typography.titleSmall)
+                        Text("প্রতিটি পেজের তথ্য আলাদাভাবে সম্পাদনা করুন। JSON Object-এ label ও value দিন; label_ar/value_ar দিলে আরবিতে আলাদা লেখা দেখাবে।", style = MaterialTheme.typography.bodySmall)
+                        val detailPageKeys = listOf("visa" to "My Visa / التأشيرة", "license" to "My Driving License / رخصة القيادة", "travel" to "My Travel Records / سجلات السفر", "work" to "Work Details / بيانات العمل", "sponsor" to "Sponsor Details / بيانات الكفيل", "insurance" to "Health Insurance / التأمين الصحي", "hajj" to "Hajj Details / تفاصيل الحج")
+                        detailPageKeys.forEach { (pageKey, pageLabel) ->
+                            val latestRoot = try { JSONObject(editor) } catch (_: Exception) { JSONObject() }
+                            val enSections = latestRoot.optJSONObject("sections_en") ?: JSONObject()
+                            val arSections = latestRoot.optJSONObject("sections_ar") ?: JSONObject()
+                            Text(pageLabel, style = MaterialTheme.typography.titleSmall)
+                            OutlinedTextField(value = (enSections.optJSONObject(pageKey) ?: JSONObject()).toString(2), onValueChange = { raw ->
+                                try { val parsed = JSONObject(raw); val root = JSONObject(editor); val sections = root.optJSONObject("sections_en") ?: JSONObject(); sections.put(pageKey, parsed); root.put("sections_en", sections); editor = root.toString(2); status = "English page data updated. Publish করুন।" } catch (_: Exception) { status = "English JSON Object সঠিক নয়।" }
+                            }, label = { Text("English data — " + pageKey) }, minLines = 3, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = (arSections.optJSONObject(pageKey) ?: JSONObject()).toString(2), onValueChange = { raw ->
+                                try { val parsed = JSONObject(raw); val root = JSONObject(editor); val sections = root.optJSONObject("sections_ar") ?: JSONObject(); sections.put(pageKey, parsed); root.put("sections_ar", sections); editor = root.toString(2); status = "Arabic page data updated. Publish করুন।" } catch (_: Exception) { status = "Arabic JSON Object সঠিক নয়।" }
+                            }, label = { Text("البيانات العربية — " + pageKey) }, minLines = 3, modifier = Modifier.fillMaxWidth())
+                        }
                         val profileEditor = try { JSONObject(editor).optJSONObject("profile") ?: JSONObject() } catch (_: Exception) { JSONObject() }
                         Text("BILINGUAL UI TEXT / النصوص باللغتين", style = MaterialTheme.typography.titleSmall)
                         val bilingualRoot = try { JSONObject(editor) } catch (_: Exception) { JSONObject() }
