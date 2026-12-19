@@ -1039,7 +1039,7 @@ fun GeneratorScreen() {
                             minLines = 4, modifier = Modifier.fillMaxWidth()
                         )
                         Text("DEDICATED PROFILE DETAIL PAGES / صفحات تفاصيل الملف الشخصي", style = MaterialTheme.typography.titleSmall)
-                        Text("প্রতিটি পেজে items নামে Array দিন। প্রতিটি আইটেমে label_en, label_ar, value_en, value_ar ব্যবহার করুন। উদাহরণ: {"items":[{"label_en":"Visa Number","label_ar":"رقم التأشيرة","value_en":"12345","value_ar":"١٢٣٤٥"}]}", style = MaterialTheme.typography.bodySmall)
+                        Text("""প্রতিটি পেজে items নামে Array দিন। প্রতিটি আইটেমে label_en, label_ar, value_en, value_ar ব্যবহার করুন। উদাহরণ: {"items":[{"label_en":"Visa Number","label_ar":"رقم التأشيرة","value_en":"12345","value_ar":"١٢٣٤٥"}]}""", style = MaterialTheme.typography.bodySmall)
                         val detailPageKeys = listOf("visa" to "My Visa / التأشيرة", "license" to "My Driving License / رخصة القيادة", "travel" to "My Travel Records / سجلات السفر", "work" to "Work Details / بيانات العمل", "sponsor" to "Sponsor Details / بيانات الكفيل", "insurance" to "Health Insurance / التأمين الصحي", "hajj" to "Hajj Details / تفاصيل الحج")
                         detailPageKeys.forEach { (pageKey, pageLabel) ->
                             val latestRoot = try { JSONObject(editor) } catch (_: Exception) { JSONObject() }
