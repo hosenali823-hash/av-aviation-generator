@@ -659,7 +659,9 @@ async function buildMainApp(request, env) {
     catch { return errorReply("Published design data is invalid JSON.", 500); }
   }
   const iconUrl = String(design.icon_asset || "").trim();
-  const inputs = {};
+  const appName = String(design.app_name || "AV Aviation").trim() || "AV Aviation";
+  if (appName.length > 35 || /[<>"'\\\\/]/.test(appName)) return errorReply("Published app name must be 1-35 safe characters.", 400);
+  const inputs = { app_name: appName };
   if (iconUrl) {
     let parsed;
     try { parsed = new URL(iconUrl); } catch { return errorReply("App Icon URL is invalid.", 400); }
@@ -675,7 +677,8 @@ async function buildMainApp(request, env) {
   });
   return reply({
     success: true,
-    message: iconUrl ? "Main AV Aviation APK build queued with the published App Icon." : "Main AV Aviation APK build queued with the default launcher icon.",
+    message: iconUrl ? `Main ${appName} APK build queued with the published App Icon.` : `Main ${appName} APK build queued with the default launcher icon.`,
+    app_name: appName,
     custom_icon: Boolean(iconUrl),
     actions_url: "https://github.com/hosenali823-hash/av-aviation-app/actions/workflows/build-av-aviation-app.yml"
   }, 202);
