@@ -1351,13 +1351,38 @@ fun GeneratorScreen() {
                     OutlinedButton(
                         onClick = {
                             mainAppBuildBusy = true
-                            mainAppBuildStatus = "মূল AV Aviation APK Build request পাঠানো হচ্ছে..."
+                            mainAppBuildStatus = "ডিজাইন, App Name ও Logo Publish করে APK Build করা হচ্ছে..."
+                            val latestDesign = JSONObject(editor).apply {
+                                put("app_name", designName.trim().ifBlank { "AV Aviation" })
+                                put("primary_color", primaryColor.trim())
+                                put("secondary_color", secondaryColor.trim())
+                                put("background_color", backgroundColor.trim())
+                                put("surface_color", surfaceColor.trim())
+                                put("text_color", textColor.trim())
+                                put("font_family", fontFamily.trim())
+                                put("font_size", fontSize.trim())
+                                put("logo_asset", logoAsset.trim())
+                                put("icon_asset", iconAsset.trim())
+                                put("login_logo_size", loginLogoSize.trim())
+                                put("login_title_size", loginTitleSize.trim())
+                                put("login_content_padding", loginContentPadding.trim())
+                                put("login_button_height", loginButtonHeight.trim())
+                                val allowedTabs = listOf("Home", "Services", "Family", "Worker", "Other")
+                                val orderedTabs = navOrder.split(",").map { it.trim() }.filter { it in allowedTabs }.distinct()
+                                put("nav_order", JSONArray(orderedTabs + allowedTabs.filter { it !in orderedTabs }))
+                                put("nav_visibility", JSONArray(navVisible.ifEmpty { setOf("Home") }.toList()))
+                                put("show_header_logo", showHeaderLogo)
+                                put("show_refresh_button", showRefreshButton)
+                                put("show_logout_button", showLogoutButton)
+                            }
+                            val publishBody = JSONObject().put("key", "design").put("data", latestDesign).toString()
                             thread {
                                 try {
+                                    api("/api/admin/published-data", "PUT", publishBody)
                                     val result = api("/api/build-main-app", "POST", "{}")
                                     activity.runOnUiThread {
                                         mainAppBuildBusy = false
-                                        mainAppBuildStatus = result
+                                        mainAppBuildStatus = "Design ও App Name Publish হয়েছে। " + result
                                     }
                                 } catch (e: Exception) {
                                     activity.runOnUiThread {
